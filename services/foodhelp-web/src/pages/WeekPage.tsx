@@ -16,6 +16,7 @@ export function WeekPage() {
   const pageState = error ? 'error' : busy ? 'loading' : 'data';
 
   return (
+    <>
     <PageFrame
       title="Semana"
       subtitle="Siete días · 2–3 menús repetibles por día"
@@ -44,18 +45,6 @@ export function WeekPage() {
         <MessageBarBody><strong>Generación bloqueada.</strong> No hay un planificador aprobado con recetas y porciones revisadas.</MessageBarBody>
       </MessageBar>
 
-      {savedSelection && <section className="content-section" aria-label="Última selección de compras">
-        <SectionHeading detail={`Guardada ${formatSavedAt(savedSelection.savedAt)}`}>Última selección de compras</SectionHeading>
-        <div className="shopping-profile-summary">{savedSelection.participants.map((participant) => <span key={participant.personId}>{participant.personName}: {participant.peopleCount}</span>)}</div>
-        {savedSelection.menus.map((menu, index) => <Card appearance="outline" className="table-frame" key={index}>
-          <SectionHeading detail={`Días ${index * savedSelection.daysPerDish + 1} a ${(index + 1) * savedSelection.daysPerDish}`}>Menú {index + 1}</SectionHeading>
-          <Table aria-label={`Platillos del menú ${index + 1}`}>
-            <TableHeader><TableRow><TableHeaderCell>Comida</TableHeaderCell><TableHeaderCell>Platillo</TableHeaderCell></TableRow></TableHeader>
-            <TableBody>{menu.meals.map((meal) => <TableRow key={meal.mealTime}><TableCell>{meal.mealTime}</TableCell><TableCell>{meal.recipeName || 'Receta no disponible'}</TableCell></TableRow>)}</TableBody>
-          </Table>
-        </Card>)}
-      </section>}
-
       <section className="content-section">
         <SectionHeading detail="Estado actual">Plan semanal</SectionHeading>
         <Card appearance="outline" className="table-frame">
@@ -70,5 +59,17 @@ export function WeekPage() {
         <Button appearance="primary" icon={<LockClosedRegular />} disabled title="La generación requiere datos reales revisados">Generar semana</Button>
       </div>
     </PageFrame>
+      {savedSelection && <section className="content-section" aria-label="Última selección de compras">
+        <SectionHeading detail={`Guardada ${formatSavedAt(savedSelection.savedAt)}`}>Última selección de compras</SectionHeading>
+        <div className="shopping-profile-summary">{savedSelection.participants.map((participant) => <span key={participant.personId}>{participant.personName}: {participant.peopleCount}</span>)}</div>
+        {savedSelection.menus.map((menu, index) => <Card appearance="outline" className="table-frame" key={index}>
+          <SectionHeading detail={`Días ${index * savedSelection.daysPerDish + 1} a ${(index + 1) * savedSelection.daysPerDish}`}>Menú {index + 1}</SectionHeading>
+          <Table aria-label={`Platillos del menú ${index + 1}`}>
+            <TableHeader><TableRow><TableHeaderCell>Comida</TableHeaderCell><TableHeaderCell>Platillo</TableHeaderCell></TableRow></TableHeader>
+            <TableBody>{menu.meals.map((meal) => <TableRow key={meal.mealTime}><TableCell>{meal.mealTime}</TableCell><TableCell>{meal.recipeName || 'Receta no disponible'}</TableCell></TableRow>)}</TableBody>
+          </Table>
+        </Card>)}
+      </section>}
+    </>
   );
 }
