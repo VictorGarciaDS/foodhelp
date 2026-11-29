@@ -347,39 +347,53 @@ describe('catalog and prescription routes', () => {
     expect(database.transactionQuery).not.toHaveBeenCalled();
   });
 
-  it('does not verify recipe ingredients that exceed the current group allowance', async () => {
+  it('rejects edits to recipe copies because copies adjust from the base', async () => {
     const personId = '00000000-0000-4000-8000-000000000001';
     const foodId = '00000000-0000-4000-8000-000000000002';
     const recipeId = '00000000-0000-4000-8000-000000000003';
-    database.query.mockResolvedValueOnce({ rows: [{ personId }], rowCount: 1 });
-    database.query.mockResolvedValueOnce({ rows: [{ id: personId }], rowCount: 1 });
-    database.query.mockResolvedValueOnce({ rows: [{ id: foodId, name: 'Tortilla', group: 'Cereales y leguminosas', baseQuantity: '1', unit: 'pieza', isFreeConsumption: false, portionPending: false, verifiedAt: '2026-10-05T12:00:00Z' }], rowCount: 1 });
-    database.query.mockResolvedValueOnce({ rows: [{ group: 'Cereales y leguminosas', equivalents: '1', requirementKind: 'exact' }], rowCount: 1 });
+    database.query.mockResolvedValueOnce({ rows: [{ personId, imageUrl: null }], rowCount: 1 });
     const response = await request(`/recipes/${recipeId}`, 'PUT', {
-      personId, name: 'Desayuno', mealTime: 'Desayuno', sourceText: 'Dos tortillas', reviewNotes: [], instructions: ['Servir'],
+      personId: null, name: 'Desayuno', mealTime: 'Desayuno', sourceText: 'Dos tortillas', reviewNotes: [], instructions: ['Servir'],
       ingredients: [{ foodId, quantity: '2', unit: 'pieza', group: 'Cereales y leguminosas', isFreeConsumption: false }], verify: true,
     });
     expect(response.status).toBe(422);
     await expect(response.json()).resolves.toMatchObject({ error: { code: 'VALIDATION_ERROR' } });
-    expect(database.query).toHaveBeenCalledTimes(4);
+    expect(database.transactionQuery).not.toHaveBeenCalled();
   });
 
-  it('saves a recipe edit as a draft with catalog-backed quantities', async () => {
+  it('rejects creating or editing recipes assigned to a person', async () => {
     const personId = '00000000-0000-4000-8000-000000000001';
+    const foodId = '00000000-0000-4000-8000-000000000002';
+    const body = {
+      personId, name: 'Desayuno', mealTime: 'Desayuno', sourceText: 'Una tortilla', reviewNotes: [], instructions: ['Servir'],
+      ingredients: [{ foodId, quantity: '1', unit: 'pieza', group: 'Cereales y leguminosas', isFreeConsumption: false }], verify: false,
+    };
+    const created = await request('/recipes', 'POST', body);
+    const edited = await request('/recipes/00000000-0000-4000-8000-000000000003', 'PUT', body);
+    expect(created.status).toBe(422);
+    expect(edited.status).toBe(422);
+    expect(database.query).not.toHaveBeenCalled();
+    expect(database.transactionQuery).not.toHaveBeenCalled();
+  });
+
+  it('saves a base recipe edit as a draft with catalog-backed quantities and resynchronizes copies', async () => {
     const recipeId = '00000000-0000-4000-8000-000000000003';
     const foodId = '00000000-0000-4000-8000-000000000002';
-    database.query.mockResolvedValueOnce({ rows: [{ personId }], rowCount: 1 });
-    database.query.mockResolvedValueOnce({ rows: [{ id: personId }], rowCount: 1 });
+    const ingredient = { foodId, quantity: '1', unit: 'pieza', group: 'Cereales y leguminosas', isFreeConsumption: false };
+    database.query.mockResolvedValueOnce({ rows: [{ personId: null, imageUrl: null }], rowCount: 1 });
     database.query.mockResolvedValueOnce({ rows: [{ id: foodId, name: 'Tortilla', group: 'Cereales y leguminosas', baseQuantity: '1', unit: 'pieza', isFreeConsumption: false, portionPending: false, verifiedAt: '2026-10-05T12:00:00Z' }], rowCount: 1 });
-    database.query.mockResolvedValueOnce({ rows: [{ id: recipeId, name: 'Desayuno', verifiedAt: null, personId, mealTime: 'Desayuno', sourceText: 'Una tortilla', reviewNotes: ['Por revisar'], instructions: ['Calentar'], ingredients: [{ foodId, quantity: '1', unit: 'pieza', group: 'Cereales y leguminosas', isFreeConsumption: false }] }], rowCount: 1 });
+    database.transactionQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    database.transactionQuery.mockResolvedValueOnce({ rows: [{ id: recipeId, name: 'Desayuno', verifiedAt: null, personId: null, mealTime: 'Desayuno', sourceText: 'Una tortilla', reviewNotes: ['Por revisar'], instructions: ['Calentar'], ingredients: [ingredient] }], rowCount: 1 });
     const response = await request(`/recipes/${recipeId}`, 'PUT', {
-      personId, name: 'Desayuno', mealTime: 'Desayuno', sourceText: 'Una tortilla', reviewNotes: ['Por revisar'], instructions: ['Calentar'], verify: false,
-      ingredients: [{ foodId, quantity: '1', unit: 'pieza', group: 'Cereales y leguminosas', isFreeConsumption: false }],
+      personId: null, name: 'Desayuno', mealTime: 'Desayuno', sourceText: 'Una tortilla', reviewNotes: ['Por revisar'], instructions: ['Calentar'], verify: false,
+      ingredients: [ingredient],
     });
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.recipe.verifiedAt).toBeNull();
-    expect(database.query.mock.calls[3][1][5]).toBe(JSON.stringify([{ foodId, quantity: '1', unit: 'pieza', group: 'Cereales y leguminosas', isFreeConsumption: false }]));
+    const update = database.transactionQuery.mock.calls.find(([sql]) => sql.includes('UPDATE foodhelp.recipes'))!;
+    expect(update[1][5]).toBe(JSON.stringify([ingredient]));
+    expect(database.transactionQuery).toHaveBeenLastCalledWith('COMMIT');
   });
 
   it.each([undefined, '/images/recipes/mole.jpg', 'https://example.com/mole.jpg', null])('preserves omitted images and accepts explicit image changes for base recipes: %s', async (imageUrl) => {
@@ -387,29 +401,29 @@ describe('catalog and prescription routes', () => {
     const foodId = '00000000-0000-4000-8000-000000000002';
     database.query.mockResolvedValueOnce({ rows: [{ personId: null, imageUrl: '/images/recipes/original.jpg' }], rowCount: 1 });
     database.query.mockResolvedValueOnce({ rows: [{ id: foodId, group: 'Cereales y leguminosas', baseQuantity: '1', unit: 'piezas', isFreeConsumption: false, portionPending: false, verifiedAt: '2026-10-05T12:00:00Z' }], rowCount: 1 });
-    database.query.mockResolvedValueOnce({ rows: [{ id: recipeId }], rowCount: 1 });
+    database.transactionQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    database.transactionQuery.mockResolvedValueOnce({ rows: [{ id: recipeId }], rowCount: 1 });
     const ingredient = { foodId, quantity: '1', unit: 'piezas', group: 'Cereales y leguminosas', isFreeConsumption: false };
     const response = await request(`/recipes/${recipeId}`, 'PUT', {
       personId: null, name: 'Base', mealTime: 'Comida', imageUrl, sourceText: 'Base', reviewNotes: [], instructions: ['Servir'], ingredients: [ingredient, ingredient], verify: true,
     });
     expect(response.status).toBe(200);
-    const values = database.query.mock.calls[2][1];
-    expect(JSON.parse(values[5])).toEqual([{ ...ingredient, quantity: '2' }]);
-    expect(values[9]).toBe(imageUrl === undefined ? '/images/recipes/original.jpg' : imageUrl);
+    const update = database.transactionQuery.mock.calls.find(([sql]) => sql.includes('UPDATE foodhelp.recipes'))!;
+    expect(JSON.parse(update[1][5])).toEqual([{ ...ingredient, quantity: '2' }]);
+    expect(update[1][8]).toBe(imageUrl === undefined ? '/images/recipes/original.jpg' : imageUrl);
   });
 
-  it('manually creates a recipe using the same exact prescription verification', async () => {
-    const personId = '00000000-0000-4000-8000-000000000001';
+  it('manually creates a base recipe using the same exact prescription verification', async () => {
     const foodId = '00000000-0000-4000-8000-000000000002';
     const recipeId = '00000000-0000-4000-8000-000000000003';
+    const ingredient = { foodId, quantity: '1', unit: 'pieza', group: 'Cereales y leguminosas', isFreeConsumption: false };
     database.query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
-    database.query.mockResolvedValueOnce({ rows: [{ id: personId }], rowCount: 1 });
     database.query.mockResolvedValueOnce({ rows: [{ id: foodId, name: 'Tortilla', group: 'Cereales y leguminosas', baseQuantity: '1', unit: 'pieza', isFreeConsumption: false, portionPending: false, verifiedAt: '2026-10-05T12:00:00Z' }], rowCount: 1 });
-    database.query.mockResolvedValueOnce({ rows: [{ group: 'Cereales y leguminosas', equivalents: '1', requirementKind: 'exact' }], rowCount: 1 });
-    database.query.mockResolvedValueOnce({ rows: [{ id: recipeId, name: 'Tortilla sencilla', verifiedAt: '2026-10-06T12:00:00Z', personId, mealTime: 'Desayuno', personName: 'Patricia', sourceText: '1 tortilla', reviewNotes: [], instructions: ['Calentar'], ingredients: [{ foodId, quantity: '1', unit: 'pieza', group: 'Cereales y leguminosas', isFreeConsumption: false }] }], rowCount: 1 });
+    database.transactionQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    database.transactionQuery.mockResolvedValueOnce({ rows: [{ id: recipeId, name: 'Tortilla sencilla', verifiedAt: '2026-10-06T12:00:00Z', personId: null, mealTime: 'Desayuno', personName: null, sourceText: '1 tortilla', reviewNotes: [], instructions: ['Calentar'], ingredients: [ingredient] }], rowCount: 1 });
     const response = await request('/recipes', 'POST', {
-      personId, name: 'Tortilla sencilla', mealTime: 'Desayuno', sourceText: '1 tortilla', reviewNotes: [], instructions: ['Calentar'], verify: true,
-      ingredients: [{ foodId, quantity: '1', unit: 'pieza', group: 'Cereales y leguminosas', isFreeConsumption: false }],
+      personId: null, name: 'Tortilla sencilla', mealTime: 'Desayuno', sourceText: '1 tortilla', reviewNotes: [], instructions: ['Calentar'], verify: true,
+      ingredients: [ingredient],
     });
     expect(response.status).toBe(201);
     await expect(response.json()).resolves.toMatchObject({ recipe: { id: recipeId, verifiedAt: expect.any(String) } });
@@ -433,8 +447,7 @@ describe('catalog and prescription routes', () => {
     ] });
   });
 
-  it('creates and verifies the specified Ades, Habits, Oroweat and walnuts dinner', async () => {
-    const personId = '00000000-0000-4000-8000-000000000001';
+  it('creates and verifies the specified Ades, Habits, Oroweat and walnuts dinner as a base recipe', async () => {
     const foodIds = {
       ades: '00000000-0000-4000-8000-000000000002',
       habits: '00000000-0000-4000-8000-000000000003',
@@ -442,20 +455,14 @@ describe('catalog and prescription routes', () => {
       walnuts: '00000000-0000-4000-8000-000000000005',
     };
     database.query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
-    database.query.mockResolvedValueOnce({ rows: [{ id: personId }], rowCount: 1 });
     database.query.mockResolvedValueOnce({ rows: [
       { id: foodIds.ades, name: 'Leche Ades sin azúcar', group: 'Lacteos', baseQuantity: '1', unit: 'taza', isFreeConsumption: false, portionPending: false, verifiedAt: '2026-10-06T12:00:00.000Z' },
       { id: foodIds.habits, name: 'Proteína vegana Habits', group: 'Proteinas', baseQuantity: '1', unit: 'cucharada', isFreeConsumption: false, portionPending: false, verifiedAt: '2026-10-06T12:00:00.000Z' },
       { id: foodIds.bread, name: 'Pan de centeno Oroweat', group: 'Cereales y leguminosas', baseQuantity: '1', unit: 'rebanada', isFreeConsumption: false, portionPending: false, verifiedAt: '2026-10-06T12:00:00.000Z' },
       { id: foodIds.walnuts, name: 'Nueces', group: 'Grasas', baseQuantity: '4', unit: 'piezas', isFreeConsumption: false, portionPending: false, verifiedAt: '2026-10-06T12:00:00.000Z' },
     ], rowCount: 4 });
-    database.query.mockResolvedValueOnce({ rows: [
-      { group: 'Lacteos', equivalents: '1', requirementKind: 'exact' },
-      { group: 'Proteinas', equivalents: '2', requirementKind: 'exact' },
-      { group: 'Cereales y leguminosas', equivalents: '1', requirementKind: 'exact' },
-      { group: 'Grasas', equivalents: '1', requirementKind: 'exact' },
-    ], rowCount: 4 });
-    database.query.mockResolvedValueOnce({ rows: [{ id: '00000000-0000-4000-8000-000000000006', verifiedAt: '2026-10-06T12:00:00.000Z' }], rowCount: 1 });
+    database.transactionQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    database.transactionQuery.mockResolvedValueOnce({ rows: [{ id: '00000000-0000-4000-8000-000000000006', verifiedAt: '2026-10-06T12:00:00.000Z' }], rowCount: 1 });
     const ingredients = [
       { foodId: foodIds.ades, quantity: '1', unit: 'taza', group: 'Lacteos', isFreeConsumption: false },
       { foodId: foodIds.habits, quantity: '2', unit: 'cucharada', group: 'Proteinas', isFreeConsumption: false },
@@ -463,7 +470,7 @@ describe('catalog and prescription routes', () => {
       { foodId: foodIds.walnuts, quantity: '4', unit: 'piezas', group: 'Grasas', isFreeConsumption: false },
     ];
     const response = await request('/recipes', 'POST', {
-      personId, name: 'Licuado de Ades y Habits con Oroweat y nueces', mealTime: 'Cena',
+      personId: null, name: 'Licuado de Ades y Habits con Oroweat y nueces', mealTime: 'Cena',
       sourceText: '1 vaso de leche Ades con 2 cucharadas de proteína Habits, 1 rebanada de pan Oroweat y 4 nueces.',
       reviewNotes: [], instructions: ['Licuar la leche Ades con la proteína Habits.', 'Acompañar con el pan Oroweat y las nueces.'], ingredients, verify: true,
     });

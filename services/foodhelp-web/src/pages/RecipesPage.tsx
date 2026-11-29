@@ -25,9 +25,8 @@ export function RecipesPage() {
   const [matches, setMatches] = useState<RecipeMatch[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [discoveryBusy, setDiscoveryBusy] = useState(false);
-  const [discoveryAction, setDiscoveryAction] = useState<'search' | 'generate' | null>(null);
+  const [discoveryAction, setDiscoveryAction] = useState<'search' | null>(null);
   const [discoveryError, setDiscoveryError] = useState<string | null>(null);
-  const [discoveryMessage, setDiscoveryMessage] = useState<string | null>(null);
   const { data, busy, error } = useResource<RecipeSummary[]>(() => api.listRecipes(), retryKey);
   const { data: foods } = useResource<Food[]>(() => api.listFoods(), 0);
   const { data: people } = useResource<Person[]>(() => api.listPeople(), 0);
@@ -75,11 +74,10 @@ export function RecipesPage() {
   }
 
   function startCreating() {
-    const personId = recipeOwner === 'base' ? null : recipeOwner;
     setEditorError(null);
     setSelectedId(null);
     setCreating(true);
-    setEditor({ personId, name: '', mealTime: 'Desayuno', sourceText: '', reviewNotes: [], instructions: [], ingredients: [], imageUrl: null, imageAttribution: null, imageLicense: null, verify: false });
+    setEditor({ personId: null, name: '', mealTime: 'Desayuno', sourceText: '', reviewNotes: [], instructions: [], ingredients: [], imageUrl: null, imageAttribution: null, imageLicense: null, verify: false });
   }
 
   function updateIngredient(index: number, changes: Partial<RecipeIngredient>) {
@@ -136,7 +134,6 @@ export function RecipesPage() {
     setDiscoveryBusy(true);
     setDiscoveryAction('search');
     setDiscoveryError(null);
-    setDiscoveryMessage(null);
     setHasSearched(true);
     setMatches([]);
     try {
@@ -144,25 +141,6 @@ export function RecipesPage() {
       setMatches(result);
     } catch (caught) {
       setDiscoveryError(caught instanceof Error ? caught.message : 'No se pudieron buscar recetas.');
-    } finally {
-      setDiscoveryBusy(false);
-      setDiscoveryAction(null);
-    }
-  }
-
-  async function generateRecipes() {
-    if (!activeDiscoveryPerson || !mainIngredientsComplete) return;
-    setDiscoveryBusy(true);
-    setDiscoveryAction('generate');
-    setDiscoveryError(null);
-    setDiscoveryMessage(null);
-    try {
-      const generated = await api.generateRecipes({ personId: activeDiscoveryPerson.id, mealTime: discoveryMealTime, mainFoodIds });
-      setRetryKey((value) => value + 1);
-      setMatches([]);
-      setDiscoveryMessage(`Se guardaron ${generated.length} receta(s) con equivalencias verificadas.`);
-    } catch (caught) {
-      setDiscoveryError(caught instanceof Error ? caught.message : 'No se pudieron generar recetas.');
     } finally {
       setDiscoveryBusy(false);
       setDiscoveryAction(null);
@@ -182,7 +160,7 @@ export function RecipesPage() {
     >
       <section className="content-section">
         <Field label="Recetas del perfil"><Select value={recipeOwner} onChange={(event) => { setRecipeOwner(event.currentTarget.value); setSelectedId(null); }}><option value="base">Recetas base</option>{(people ?? []).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</Select></Field>
-        <div className="recipe-list-heading"><SectionHeading detail={`${recipes.length} propuestas`}>Recetas guardadas</SectionHeading><Button appearance="primary" icon={<AddRegular />} disabled={!people?.length} onClick={startCreating}>Añadir receta</Button></div>
+        <div className="recipe-list-heading"><SectionHeading detail={`${recipes.length} propuestas`}>Recetas guardadas</SectionHeading>        <Button appearance="primary" icon={<AddRegular />} disabled={!people?.length || recipeOwner !== 'base'} onClick={startCreating}>Añadir receta</Button></div>
         <div className="recipe-list">{recipes.map((recipe) => (
           <Card appearance="outline" key={recipe.id} className="recipe-row">
             {recipe.imageUrl && <img className="recipe-thumbnail" src={thumbnailUrl(recipe.imageUrl)} alt={recipe.name} width={76} height={64} loading="lazy" decoding="async" />}
@@ -212,10 +190,8 @@ export function RecipesPage() {
           <div className="recipe-discovery-actions"><Button type="submit" appearance="primary" icon={<EyeRegular />} disabled={!activeDiscoveryPerson || !mainIngredientsComplete || discoveryBusy}>{discoveryAction === 'search' ? 'Buscando...' : 'Buscar recetas guardadas'}</Button></div>
         </form>
         {discoveryError && <p className="form-error" role="alert">{discoveryError}</p>}
-        {discoveryMessage && <p className="form-success" role="status">{discoveryMessage}</p>}
         {hasSearched && matches.length > 0 && <div className="recipe-match-list"><SectionHeading detail="Ordenadas por ingredientes principales en común">Coincidencias guardadas</SectionHeading>{matches.map((match) => <Card appearance="outline" className="recipe-row" key={match.id}><BookmarkRegular aria-hidden="true"/><div className="recipe-summary"><strong>{match.name}</strong><p>{match.personName} · {mealTimeLabel(match.mealTime ?? '')} · {match.matchCount} ingrediente(s) en común</p><span className={`status-pill ${match.verifiedAt ? 'status-confirmed' : 'status-pending'}`}>{match.verifiedAt ? 'Verificada' : 'Borrador pendiente'}</span></div><Button appearance="secondary" icon={<EyeRegular />} onClick={() => setSelectedId(match.id)}>Ver detalle</Button></Card>)}</div>}
         {hasSearched && matches.length === 0 && !discoveryError && <MessageBar intent="info"><MessageBarBody>No hay recetas guardadas que coincidan con esos ingredientes y ese tiempo de comida.</MessageBarBody></MessageBar>}
-        {hasSearched && <div className="recipe-ai-action"><p>Si quieres una opción nueva, la IA propondrá tres recetas. Solo se guardarán las que respeten exactamente la prescripción, los alimentos elegidos y sus unidades.</p><Button appearance="secondary" icon={<AddRegular />} disabled={!activeDiscoveryPerson || !mainIngredientsComplete || discoveryBusy} onClick={generateRecipes}>{discoveryAction === 'generate' ? 'Generando y verificando...' : 'Generar 3 recetas nuevas'}</Button></div>}
       </section>
       <Dialog open={selectedId !== null || creating} onOpenChange={(_event, data) => { if (!data.open && !saving) { setSelectedId(null); setEditor(null); setCreating(false); } }}>
         <DialogSurface className="recipe-dialog"><DialogBody>
@@ -224,7 +200,6 @@ export function RecipesPage() {
             {editor ? (
               <form id="recipe-editor" className="recipe-editor" noValidate onSubmit={saveEditor}>
                 <Field label="Nombre" required><Input required maxLength={160} value={editor.name} onChange={(_event, value) => setEditor({ ...editor, name: value.value, verify: false })} /></Field>
-                <Field label="Perfil"><Select value={editor.personId ?? ''} onChange={(event) => setEditor({ ...editor, personId: event.currentTarget.value || null, verify: false })}><option value="">Recetas base</option>{(people ?? []).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</Select></Field>
                 <Field label="Tiempo de comida" required><Select value={editor.mealTime} onChange={(event) => setEditor({ ...editor, mealTime: event.currentTarget.value as RecipeEdit['mealTime'], verify: false })}>{mealTimes.map((mealTime) => <option key={mealTime} value={mealTime}>{mealTimeLabel(mealTime)}</option>)}</Select></Field>
                 <Field label="Propuesta original" required><Textarea required resize="vertical" value={editor.sourceText} onChange={(_event, value) => setEditor({ ...editor, sourceText: value.value, verify: false })} /></Field>
                 <Field label="URL de imagen"><Input inputMode="url" value={editor.imageUrl ?? ''} onChange={(_event, value) => setEditor({ ...editor, imageUrl: value.value || null, verify: false })} placeholder="/images/recipes/... o https://..." /></Field>
@@ -259,6 +234,7 @@ export function RecipesPage() {
             ) : detailBusy ? <p role="status">Cargando receta...</p> : detailError ? <p role="alert" className="form-error">{detailError}</p> : detail && (
               <>
                 <p>{detail.personName ?? 'Recetas base'} · {mealTimeLabel(detail.mealTime ?? '')}</p>
+                {detail.personId !== null && <MessageBar intent="info"><MessageBarBody>Copia ajustada desde la receta base. Para cambiar ingredientes o porciones, edita la receta base.</MessageBarBody></MessageBar>}
                 {detail.imageUrl && <figure className="recipe-image"><img src={detail.imageUrl} alt={detail.name} /><figcaption>{detail.imageAttribution ? <a href={detail.imageAttribution} target="_blank" rel="noreferrer">Fuente de la imagen</a> : 'Imagen de receta'}{detail.imageLicense ? ` · ${detail.imageLicense}` : ''}</figcaption></figure>}
                 {!detail.verifiedAt && <MessageBar intent="warning"><MessageBarBody>Borrador no disponible en listas hasta completar ingredientes y verificar equivalencias.</MessageBarBody></MessageBar>}
                 {detail.sourceText && <section><h3>Propuesta original</h3><p className="recipe-source">{detail.sourceText}</p></section>}
@@ -268,7 +244,7 @@ export function RecipesPage() {
               </>
             )}
           </DialogContent>
-          <DialogActions>{editor ? <><Button disabled={saving} icon={<DismissRegular />} onClick={() => { setEditor(null); if (creating) setCreating(false); }}>Cancelar</Button><Button type="submit" form="recipe-editor" appearance="primary" disabled={saving} icon={<SaveRegular />}>{saving ? 'Guardando...' : 'Guardar receta'}</Button></> : <><Button icon={<EditRegular />} onClick={() => detail && startEditing(detail)}>Editar receta</Button><Button icon={<DismissRegular />} onClick={() => setSelectedId(null)}>Cerrar</Button></>}</DialogActions>
+          <DialogActions>{editor ? <><Button disabled={saving} icon={<DismissRegular />} onClick={() => { setEditor(null); if (creating) setCreating(false); }}>Cancelar</Button><Button type="submit" form="recipe-editor" appearance="primary" disabled={saving} icon={<SaveRegular />}>{saving ? 'Guardando...' : 'Guardar receta'}</Button></> : <><Button icon={<EditRegular />} disabled={detail?.personId !== null} onClick={() => detail && startEditing(detail)}>Editar receta</Button><Button icon={<DismissRegular />} onClick={() => setSelectedId(null)}>Cerrar</Button></>}</DialogActions>
         </DialogBody></DialogSurface>
       </Dialog>
     </PageFrame>

@@ -1,4 +1,4 @@
-import type { CreateFood, EquivalentResult, Food, Person, RecipeCandidate } from '@foodhelp/contracts';
+import type { CreateFood, EquivalentResult, Food, Person } from '@foodhelp/contracts';
 import type { ApiClient, FoodPurchaseUnit, GeneratedShoppingList, PrescriptionRecord, RecipeInheritanceResult, ShoppingPlan } from './types';
 
 async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -79,20 +79,12 @@ export const api: ApiClient = {
 	async findRecipeMatches(input) {
 		return (await requestJson<{ matches: Awaited<ReturnType<ApiClient['findRecipeMatches']>> }>('/recipes/matches', { method: 'POST', body: JSON.stringify(input) })).matches;
 	},
-	async generateRecipes(input) {
-		return (await requestJson<{ recipes: Awaited<ReturnType<ApiClient['generateRecipes']>> }>('/recipes/generate', { method: 'POST', body: JSON.stringify(input) })).recipes;
-	},
 	async getRecipe(recipeId) { return (await requestJson<{ recipe: Awaited<ReturnType<ApiClient['getRecipe']>> }>(`/recipes/${recipeId}`)).recipe; },
 	async createRecipe(input) {
 		return (await requestJson<{ recipe: Awaited<ReturnType<ApiClient['getRecipe']>> }>('/recipes', { method: 'POST', body: JSON.stringify(input) })).recipe;
 	},
 	async updateRecipe(recipeId, input) {
 		return (await requestJson<{ recipe: Awaited<ReturnType<ApiClient['getRecipe']>> }>(`/recipes/${recipeId}`, { method: 'PUT', body: JSON.stringify(input) })).recipe;
-	},
-	async requestSuggestions(weekStart, peopleIds) {
-		return (await requestJson<{ suggestions: RecipeCandidate[] }>('/recipes/suggestions', {
-			method: 'POST', body: JSON.stringify({ weekStart, peopleIds }),
-		})).suggestions;
 	},
 	async getWeek(weekStart) { return (await requestJson<{ days: Awaited<ReturnType<ApiClient['getWeek']>> }>(`/menus/${weekStart}`)).days; },
 	async generateMenu(weekStart, peopleIds) {

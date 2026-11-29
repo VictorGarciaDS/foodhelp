@@ -89,13 +89,6 @@ paths:
       responses:
         '200': { description: Recetas guardadas del perfil/tiempo ordenadas por ingredientes principales coincidentes }
         '422': { description: Ingredientes seleccionados inválidos }
-  /recipes/generate:
-    post:
-      responses:
-        '201': { description: Propuestas IA guardadas solo después de verificar catálogo y equivalencias }
-        '409': { description: Falta prescripción revisada para el perfil/tiempo }
-        '422': { description: Ninguna propuesta cumplió las equivalencias }
-        '503': { description: Proveedor IA desactivado o no disponible }
   /recipes/{id}:
     get:
       parameters:
@@ -110,12 +103,6 @@ paths:
         '200': { description: Receta editada como borrador o verificada contra las porciones del perfil }
         '404': { description: Receta no encontrada }
         '422': { description: Ingredientes no pertenecen al catálogo o exceden la prescripción }
-  /recipes/suggestions:
-    post:
-      responses:
-        '200': { description: Tres propuestas revisadas contra unidades del catálogo }
-        '409': { description: Datos familiares pendientes o recetas guardadas primero }
-        '503': { description: API opcional apagada o no disponible }
   /menus/{weekStart}:
     get:
       parameters:

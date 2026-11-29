@@ -16,6 +16,18 @@ describe('foodhelp schema migration', () => {
     expect(migration).toContain("ELSE 'Supermercado'");
     expect(migration).not.toContain('UPDATE foodhelp.foods');
   });
+  it('adds an unverified Colación base recipe with one fruit and one fat without creating personal copies', () => {
+    const migration = readFileSync(resolve(__dirname, '0022_colacion_base_recipe.sql'), 'utf8');
+    expect(migration).toContain('NULL, \'Colación de manzana y cacahuates\', \'Colacion\'');
+    expect(migration).toContain("fruit.name = 'Manzana' AND fat.name = 'Cacahuates naturales'");
+    expect(migration).not.toContain('UPDATE foodhelp.');
+  });
+  it('sets only Patricia Colación fruit and fat prescription rows to one equivalent', () => {
+    const migration = readFileSync(resolve(__dirname, '0023_patricia_colacion_prescription.sql'), 'utf8');
+    expect(migration).toContain("pi.meal_time = 'Colacion'");
+    expect(migration).toContain("pi.food_group IN ('Frutas', 'Grasas')");
+    expect(migration).toContain("p.name = 'Patricia Sánchez Hernández'");
+  });
   it('adds only the confirmed new foods without replacing existing equivalences', () => {
     const migration = readFileSync(resolve(__dirname, '0020_requested_food_additions.sql'), 'utf8');
     expect(migration).toContain("'Leche deslactosada light', 'Lacteos', '1', 'taza'");

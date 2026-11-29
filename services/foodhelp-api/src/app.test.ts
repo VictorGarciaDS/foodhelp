@@ -43,7 +43,6 @@ describe('API health endpoint', () => {
       { path: '/api/equivalents/calculate', method: 'POST', body: { foodId: personId, quantity: '2', unit: 'unidad' } },
       { path: '/api/recipes' },
       { path: `/api/recipes/${personId}` },
-      { path: '/api/recipes/suggestions', method: 'POST', body: { weekStart, peopleIds: [personId] } },
       { path: `/api/menus/${weekStart}` },
       { path: '/api/menus/generate', method: 'POST', body: { weekStart, peopleIds: [personId] } },
       { path: `/api/shopping-list/${weekStart}?peopleIds=${personId}` },

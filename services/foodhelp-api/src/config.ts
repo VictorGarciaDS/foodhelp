@@ -10,10 +10,6 @@ const schema = z.object({
   DATABASE_URL: z.string().optional().default(''),
   APP_AUTH_USERNAME: z.string().optional().default(''),
   APP_AUTH_PASSWORD_HASH: z.string().optional().default(''),
-  AI_API_BASE_URL: z.string().url().default('https://api.artesaniadigital.org/v1/completions'),
-  AI_MODEL: z.string().default('gpt-5'),
-  AI_STUDENT_KEY: z.string().optional().default(''),
-  AI_RESPONSE_CONTRACT_CONFIRMED: z.enum(['true', 'false']).default('false'),
 });
 
 const parsed = schema.parse(process.env);
@@ -23,5 +19,4 @@ if (parsed.NODE_ENV === 'production' && !authEnabled) throw new Error('APP_AUTH_
 export const config = {
   ...parsed,
   authEnabled,
-  aiEnabled: Boolean(parsed.AI_STUDENT_KEY) && parsed.AI_RESPONSE_CONTRACT_CONFIRMED === 'true',
 };

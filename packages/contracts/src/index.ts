@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const prescriptionFoodGroups = ['Frutas', 'Verduras', 'Cereales y leguminosas', 'Proteinas', 'Grasas', 'Azucar', 'Lacteos'] as const;
 export const freeFoodGroups = ['Verduras', 'Condimentos', 'Bebidas', 'Antojos'] as const;
 export const foodGroups = [...prescriptionFoodGroups, 'Condimentos', 'Bebidas', 'Antojos'] as const;
-export const errorCodes = ['VALIDATION_ERROR', 'NOT_FOUND', 'DATABASE_UNAVAILABLE', 'UNAUTHORIZED', 'INTERNAL_ERROR', 'MENU_BLOCKED', 'ENHANCEMENT_UNAVAILABLE', 'CONFLICT'] as const;
+export const errorCodes = ['VALIDATION_ERROR', 'NOT_FOUND', 'DATABASE_UNAVAILABLE', 'UNAUTHORIZED', 'INTERNAL_ERROR', 'MENU_BLOCKED', 'CONFLICT'] as const;
 export const errorResponseSchema = z.object({
   error: z.object({ code: z.enum(errorCodes), message: z.string(), details: z.unknown().nullable().optional() }),
 });
@@ -95,22 +95,6 @@ export const prescriptionSchema = z.object({
 export const prescriptionPathSchema = z.object({ personId: z.string().uuid(), prescriptionId: z.string().uuid() });
 export const calculateEquivalentSchema = z.object({
   foodId: z.string().uuid(), quantity: positiveAmount, unit: z.string().trim().min(1).max(80),
-});
-export const recipeCandidateSchema = z.object({
-  name: z.string().trim().min(1).max(160), instructions: z.array(z.string().trim().min(1)).min(1),
-  ingredients: z.array(z.object({
-    foodId: z.string().uuid(), quantity: positiveAmount.nullable(), unit: z.string().trim().min(1).nullable(),
-    group: z.enum(foodGroups), isFreeConsumption: z.boolean().default(false),
-  }).superRefine((ingredient, context) => {
-    const freeGroup = (freeFoodGroups as readonly string[]).includes(ingredient.group);
-    if (ingredient.isFreeConsumption) {
-      if (!freeGroup || (ingredient.quantity === null) !== (ingredient.unit === null)) {
-        context.addIssue({ code: z.ZodIssueCode.custom, message: 'Un ingrediente libre permite cantidad y unidad de compra juntas, o ninguna.' });
-      }
-    } else if (freeGroup || ingredient.quantity === null || ingredient.unit === null) {
-      context.addIssue({ code: z.ZodIssueCode.custom, message: 'Un ingrediente porcionado requiere cantidad y unidad.' });
-    }
-  })).min(1),
 });
 export function withZeroColacion<T extends { mealTime: string; group: string; equivalents: string }>(rows: T[]) {
   return [...rows, ...prescriptionFoodGroups.filter((group) => !rows.some((row) => row.mealTime === 'Colacion' && row.group === group))
@@ -217,7 +201,6 @@ export type ErrorCode = (typeof errorCodes)[number];
 export type Food = z.infer<typeof foodSchema>;
 export type CreateFood = z.infer<typeof createFoodSchema>;
 export type Person = z.infer<typeof personSchema>;
-export type RecipeCandidate = z.infer<typeof recipeCandidateSchema>;
 export type RecipeEdit = z.infer<typeof recipeEditSchema>;
 export type RecipeDiscovery = z.infer<typeof recipeDiscoverySchema>;
 export type EquivalentResult = { numerator: string; denominator: string; decimal: string | null };

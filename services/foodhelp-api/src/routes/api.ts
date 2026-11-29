@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   calculateEquivalentSchema, canRepeatShoppingMeal, createFoodSchema, createPersonSchema, foodPurchaseUnitsSchema, generateMenuRequestSchema, recipeDiscoverySchema, recipeEditSchema, shoppingPlanSchema,
   idPathSchema, inheritRecipesSchema, pdfRequestSchema, personPathSchema, prescriptionPathSchema, prescriptionSchema, shoppingListQuerySchema,
-  suggestionsRequestSchema, weekPathSchema, withZeroColacion,
+  weekPathSchema, withZeroColacion,
 } from '@foodhelp/contracts';
 import type { RecipeEdit } from '@foodhelp/contracts';
 import { planInheritance, prescriptionDifference, prescriptionFromIngredients, type PrescriptionRow } from '../domain/recipes/inheritance';
@@ -13,9 +13,9 @@ import { calculateEquivalent, divideRoundUp, equivalentFraction, multiplyAmount,
 import { getGenerationBlockReason } from '../domain/menus/generation-readiness';
 import { streamPdf, streamShoppingPdf } from '../exports/pdf';
 import { ApiError, parseRequest } from '../errors';
-import { requestRecipeProposals } from '../integrations/completion-api';
 
 const foodIdPathSchema = z.object({ foodId: z.string().uuid() });
+const recipeBaseOnlyMessage = 'Las recetas se editan en la base; las copias por persona se ajustan automáticamente desde la prescripción.';
 
 function canonicalUnit(unit: string): string {
   const normalized = unit.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
@@ -444,83 +444,6 @@ export function createApiRouter(): Router {
     response.json({ matches });
   });
 
-  router.post('/recipes/generate', async (request, response) => {
-    const input = parseRequest(recipeDiscoverySchema, request.body);
-    const pool = getPool();
-    const person = await pool.query<{ id: string; name: string }>('SELECT id, name FROM foodhelp.people WHERE id = $1', [input.personId]);
-    if (!person.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Persona seleccionada no encontrada.');
-    const [foods, prescription] = await Promise.all([
-      pool.query(`SELECT id, name, food_group AS "group", base_quantity AS "baseQuantity", unit,
-                         is_free_consumption AS "isFreeConsumption", portion_pending AS "portionPending"
-                  FROM foodhelp.foods WHERE verified_at IS NOT NULL ORDER BY food_group, name`),
-      pool.query<{ group: string; equivalents: string; requirementKind: string }>(
-        `SELECT pi.food_group AS "group", pi.equivalents::text AS equivalents, pi.requirement_kind AS "requirementKind"
-         FROM foodhelp.prescription_items pi JOIN foodhelp.prescriptions pr ON pr.id = pi.prescription_id
-         WHERE pr.person_id = $1 AND pr.reviewed_at IS NOT NULL
-           AND pr.month = (SELECT max(month) FROM foodhelp.prescriptions WHERE person_id = $1 AND reviewed_at IS NOT NULL)
-           AND pi.meal_time = $2`,
-        [input.personId, input.mealTime],
-      ),
-    ]);
-    if (!prescription.rowCount) throw new ApiError(409, 'MENU_BLOCKED', 'No hay una prescripción revisada para esa persona y tiempo de comida.');
-    const selectedFoods = foods.rows.filter((food) => input.mainFoodIds.includes(food.id as string) && !food.portionPending);
-    if (selectedFoods.length !== input.mainFoodIds.length) throw new ApiError(422, 'VALIDATION_ERROR', 'Selecciona ingredientes principales del catálogo verificado.');
-    const context = JSON.stringify({
-      personName: person.rows[0].name,
-      mealTime: input.mealTime,
-      selectedMainIngredients: selectedFoods,
-      prescription: prescription.rows,
-      verifiedCatalog: foods.rows.filter((food) => !food.portionPending),
-      rules: [
-        'Devuelve exactamente tres propuestas en una propiedad suggestions.',
-        'Usa todos los ingredientes principales elegidos; emplea solo alimentos y unidades del catálogo.',
-        'Suma cantidades de cada grupo exactamente a las equivalencias prescritas; se permiten submúltiplos y mezclas.',
-        'Los alimentos de consumo libre no cuentan como equivalencias, aunque pueden llevar cantidades de compra.',
-        'Propón combinaciones culinarias coherentes y conocidas; no mezcles salsas dulces con platos salados como chilaquiles.',
-        'Si no puedes cumplir exactamente los grupos y cantidades, no inventes conversiones ni cambies la prescripción.',
-        'Incluye nombre, instrucciones breves e ingredientes con foodId, cantidad en unidad catalogada, grupo e indicador de consumo libre.',
-      ],
-    });
-    const proposals = await requestRecipeProposals(context);
-    const selectedIds = new Set(input.mainFoodIds);
-    const saved = [];
-    const rejected: string[] = [];
-    for (const proposal of proposals) {
-      if (!input.mainFoodIds.every((foodId) => proposal.ingredients.some((ingredient) => ingredient.foodId === foodId))) {
-        rejected.push(`${proposal.name}: no incluyó todos los ingredientes principales.`);
-        continue;
-      }
-      const edit: RecipeEdit = {
-        personId: input.personId,
-        name: proposal.name,
-        mealTime: input.mealTime,
-        sourceText: `Propuesta generada con: ${selectedFoods.filter((food) => selectedIds.has(food.id as string)).map((food) => food.name).join(', ')}.`,
-        reviewNotes: [],
-        instructions: proposal.instructions,
-        ingredients: proposal.ingredients.map((ingredient) => ({ ...ingredient, isFreeConsumption: ingredient.isFreeConsumption ?? false })),
-        verify: true,
-      };
-      try {
-        await validateRecipeForProfile(edit);
-      } catch (error) {
-        rejected.push(`${proposal.name}: ${error instanceof Error ? error.message : 'no coincide con la prescripción.'}`);
-        continue;
-      }
-      const result = await pool.query(
-        `INSERT INTO foodhelp.recipes (person_id, name, meal_time, source_text, review_notes, instructions, ingredients, verified_at)
-         VALUES ($1, $2, $3, $4, ARRAY[]::text[], $5::jsonb, $6::jsonb, now())
-         RETURNING id, name, verified_at AS "verifiedAt", person_id AS "personId", meal_time AS "mealTime",
-           (SELECT p.name FROM foodhelp.people p WHERE p.id = $1) AS "personName", source_text AS "sourceText",
-           review_notes AS "reviewNotes", instructions, ingredients, image_url AS "imageUrl",
-           image_attribution AS "imageAttribution", image_license AS "imageLicense"`,
-        [edit.personId, edit.name, edit.mealTime, edit.sourceText, JSON.stringify(edit.instructions), JSON.stringify(edit.ingredients)],
-      );
-      saved.push(result.rows[0]);
-    }
-    if (!saved.length) throw new ApiError(422, 'VALIDATION_ERROR', `Ninguna propuesta cumplió la prescripción. ${rejected.join(' ')}`);
-    response.status(201).json({ recipes: saved, rejected });
-  });
-
   router.get('/recipes/:id', async (request, response) => {
     const { id } = parseRequest(idPathSchema, request.params);
     const result = await getPool().query(
@@ -535,16 +458,25 @@ export function createApiRouter(): Router {
     response.json({ recipe: result.rows[0] });
   });
 
+  async function synchronizeAllPeople(client: RecipeDatabase) {
+    const people = await client.query<{ id: string }>('SELECT id FROM foodhelp.people');
+    for (const person of people.rows) await synchronizeRecipes(person.id, client);
+  }
+
   router.post('/recipes', async (request, response) => {
     const input = parseRequest(recipeEditSchema, request.body);
+    if (input.personId !== null) throw new ApiError(422, 'VALIDATION_ERROR', recipeBaseOnlyMessage);
     input.ingredients = mergeRecipeIngredients(input.ingredients);
     const duplicate = await getPool().query(
-      'SELECT id FROM foodhelp.recipes WHERE person_id IS NOT DISTINCT FROM $1::uuid AND name = $2 AND meal_time = $3 LIMIT 1',
-      [input.personId, input.name, input.mealTime],
+      'SELECT id FROM foodhelp.recipes WHERE person_id IS NULL AND name = $1 AND meal_time = $2 LIMIT 1',
+      [input.name, input.mealTime],
     );
-    if (duplicate.rowCount) throw new ApiError(409, 'CONFLICT', 'Ya existe una receta con ese nombre para esta persona y comida.');
+    if (duplicate.rowCount) throw new ApiError(409, 'CONFLICT', 'Ya existe una receta con ese nombre para esta comida.');
     await validateRecipeForProfile(input);
-    const result = await getPool().query(
+    const client = await getPool().connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(
       `INSERT INTO foodhelp.recipes
          (person_id, name, meal_time, source_text, review_notes, instructions, ingredients, verified_at, image_url, image_attribution, image_license, inherited_from_recipe_id)
        VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, CASE WHEN $8 THEN now() ELSE NULL END, $9, $10, $11,
@@ -554,66 +486,53 @@ export function createApiRouter(): Router {
          source_text AS "sourceText", review_notes AS "reviewNotes", instructions, ingredients,
          image_url AS "imageUrl", image_attribution AS "imageAttribution", image_license AS "imageLicense"`,
       [input.personId, input.name, input.mealTime, input.sourceText, input.reviewNotes, JSON.stringify(input.instructions), JSON.stringify(input.ingredients), input.verify, input.imageUrl ?? null, input.imageAttribution ?? null, input.imageLicense ?? null],
-    );
-    response.status(201).json({ recipe: result.rows[0] });
+      );
+      await synchronizeAllPeople(client);
+      await client.query('COMMIT');
+      response.status(201).json({ recipe: result.rows[0] });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally { client.release(); }
   });
 
   router.put('/recipes/:id', async (request, response) => {
     const { id } = parseRequest(idPathSchema, request.params);
     const input = parseRequest(recipeEditSchema, request.body);
+    if (input.personId !== null) throw new ApiError(422, 'VALIDATION_ERROR', recipeBaseOnlyMessage);
     input.ingredients = mergeRecipeIngredients(input.ingredients);
     const pool = getPool();
     const existing = await pool.query<{ personId: string | null; imageUrl?: string | null; imageAttribution?: string | null; imageLicense?: string | null }>(
       'SELECT person_id AS "personId", image_url AS "imageUrl", image_attribution AS "imageAttribution", image_license AS "imageLicense" FROM foodhelp.recipes WHERE id = $1', [id],
     );
     if (!existing.rowCount) throw new ApiError(404, 'NOT_FOUND', 'Receta no encontrada.');
+    if (existing.rows[0].personId !== null) throw new ApiError(422, 'VALIDATION_ERROR', recipeBaseOnlyMessage);
     await validateRecipeForProfile(input);
 
-    const result = await pool.query(
-      `UPDATE foodhelp.recipes SET person_id = $9, name = $2, meal_time = $3, source_text = $4,
-         review_notes = $5, ingredients = $6::jsonb, instructions = $7::jsonb,
-         verified_at = CASE WHEN $8 THEN now() ELSE NULL END, image_url = $10, image_attribution = $11, image_license = $12
-       WHERE id = $1
-       RETURNING id, name, verified_at AS "verifiedAt", person_id AS "personId", meal_time AS "mealTime",
-        (SELECT p.name FROM foodhelp.people p WHERE p.id = $9) AS "personName",
-        source_text AS "sourceText", review_notes AS "reviewNotes", instructions, ingredients,
-        image_url AS "imageUrl", image_attribution AS "imageAttribution", image_license AS "imageLicense"`,
-      [id, input.name, input.mealTime, input.sourceText, input.reviewNotes, JSON.stringify(input.ingredients), JSON.stringify(input.instructions), input.verify, input.personId,
-        (input.imageUrl === undefined ? existing.rows[0].imageUrl : input.imageUrl) ?? null,
-        (input.imageAttribution === undefined ? existing.rows[0].imageAttribution : input.imageAttribution) ?? null,
-        (input.imageLicense === undefined ? existing.rows[0].imageLicense : input.imageLicense) ?? null],
-    );
-    response.json({ recipe: result.rows[0] });
-  });
-
-  router.post('/recipes/suggestions', async (request, response) => {
-    const input = parseRequest(suggestionsRequestSchema, request.body);
-    const readiness = await getGenerationReadiness(input.weekStart, input.peopleIds);
-    if (!readiness?.ready || !readiness.verifiedFoods) throw new ApiError(409, 'MENU_BLOCKED', 'Faltan alimentos verificados o prescripciones revisadas con porciones confirmadas.');
-    if (readiness.savedRecipes) throw new ApiError(409, 'CONFLICT', 'Revisa primero las recetas guardadas antes de solicitar propuestas externas.');
-
-    const [foods, people] = await Promise.all([
-      getPool().query(`SELECT id, name, food_group AS "group", base_quantity AS "baseQuantity", unit, is_free_consumption AS "isFreeConsumption" FROM foodhelp.foods WHERE verified_at IS NOT NULL ORDER BY food_group, name`),
-      getPool().query(
-        `SELECT p.id, pr.month::text AS month, pi.meal_time AS "mealTime", pi.food_group AS "group",
-          pi.equivalents::text AS equivalents, pi.requirement_kind AS "requirementKind", pi.preferred_food_id AS "preferredFoodId", pi.notes
-         FROM foodhelp.people p
-         JOIN foodhelp.prescriptions pr ON pr.person_id = p.id AND pr.month = date_trunc('month', $2::date)::date AND pr.reviewed_at IS NOT NULL
-         JOIN foodhelp.prescription_items pi ON pi.prescription_id = pr.id
-         WHERE p.id = ANY($1::uuid[]) ORDER BY p.id, pi.meal_time, pi.food_group`,
-        [input.peopleIds, input.weekStart],
-      ),
-    ]);
-    const context = JSON.stringify({ weekStart: input.weekStart, verifiedFoods: foods.rows, reviewedPrescriptions: people.rows });
-    const suggestions = await requestRecipeProposals(context);
-    const available = new Map(foods.rows.map((food) => [food.id as string, food]));
-    const allValid = suggestions.every((recipe) => recipe.ingredients.every((ingredient) => {
-      const food = available.get(ingredient.foodId);
-      return food && food.group === ingredient.group
-        && food.isFreeConsumption === ingredient.isFreeConsumption && food.unit === ingredient.unit;
-    }));
-    if (!allValid) throw new ApiError(422, 'VALIDATION_ERROR', 'Se descartaron propuestas con alimentos o unidades que no coinciden con el catalogo revisado.');
-    response.json({ suggestions });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(
+        `UPDATE foodhelp.recipes SET name = $2, meal_time = $3, source_text = $4,
+           review_notes = $5, ingredients = $6::jsonb, instructions = $7::jsonb,
+           verified_at = CASE WHEN $8 THEN now() ELSE NULL END, image_url = $9, image_attribution = $10, image_license = $11
+         WHERE id = $1
+         RETURNING id, name, verified_at AS "verifiedAt", person_id AS "personId", meal_time AS "mealTime",
+          NULL::text AS "personName",
+          source_text AS "sourceText", review_notes AS "reviewNotes", instructions, ingredients,
+          image_url AS "imageUrl", image_attribution AS "imageAttribution", image_license AS "imageLicense"`,
+        [id, input.name, input.mealTime, input.sourceText, input.reviewNotes, JSON.stringify(input.ingredients), JSON.stringify(input.instructions), input.verify,
+          (input.imageUrl === undefined ? existing.rows[0].imageUrl : input.imageUrl) ?? null,
+          (input.imageAttribution === undefined ? existing.rows[0].imageAttribution : input.imageAttribution) ?? null,
+          (input.imageLicense === undefined ? existing.rows[0].imageLicense : input.imageLicense) ?? null],
+      );
+      await synchronizeAllPeople(client);
+      await client.query('COMMIT');
+      response.json({ recipe: result.rows[0] });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally { client.release(); }
   });
 
   router.get('/menus/:weekStart', async (request, response) => {
