@@ -20,7 +20,7 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
 
 	if (!response.ok) {
 		const payload = await response.json().catch(() => null) as { error?: { message?: string } } | null;
-		throw new Error(payload?.error?.message ?? `La solicitud falló (${response.status}).`);
+		throw Object.assign(new Error(payload?.error?.message ?? `La solicitud falló (${response.status}).`), { status: response.status });
 	}
 	if (response.status === 204) return undefined as T;
 	return response.json() as Promise<T>;
@@ -86,7 +86,14 @@ export const api: ApiClient = {
 	async updateRecipe(recipeId, input) {
 		return (await requestJson<{ recipe: Awaited<ReturnType<ApiClient['getRecipe']>> }>(`/recipes/${recipeId}`, { method: 'PUT', body: JSON.stringify(input) })).recipe;
 	},
-	async getWeek(weekStart) { return (await requestJson<{ days: Awaited<ReturnType<ApiClient['getWeek']>> }>(`/menus/${weekStart}`)).days; },
+	async getWeek(weekStart) {
+		try {
+			return (await requestJson<{ days: Awaited<ReturnType<ApiClient['getWeek']>> }>(`/menus/${weekStart}`)).days;
+		} catch (caught) {
+			if ((caught as { status?: number }).status === 404) return [];
+			throw caught;
+		}
+	},
 	async generateMenu(weekStart, peopleIds) {
 		await requestJson('/menus/generate', { method: 'POST', body: JSON.stringify({ weekStart, peopleIds }) });
 	},

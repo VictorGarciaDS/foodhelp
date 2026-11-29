@@ -43,6 +43,13 @@ describe('cliente API same-origin', () => {
     await expect(api.calculateShopping({ days: 3, peopleCount: 2, participants: [{ personId: 'person-id', meals: ['Desayuno', 'Almuerzo', 'Comida', 'Cena'].map((mealTime) => ({ mealTime: mealTime as 'Desayuno' | 'Almuerzo' | 'Comida' | 'Cena', recipeIds: ['recipe-id', 'recipe-id-2', 'recipe-id-3'] })) }] })).resolves.toEqual(result);
     expect(fetchMock).toHaveBeenLastCalledWith('/api/shopping-list/calculate', expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ 'x-foodhelp-request': '1' }) }));
   });
+  it('trata una semana sin menú guardado como lista vacía', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { message: 'No hay un menu guardado para esta semana.' } }), { status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(api.getWeek('2026-11-30')).resolves.toEqual([]);
+  });
+
   it('carga alimentos del backend sin cambiar de origen', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ items: [] }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
