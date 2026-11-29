@@ -6,9 +6,11 @@ import type { WeekDay } from '../api/types';
 import { PageFrame, SectionHeading } from '../components/PageFrame';
 import { useResource } from '../hooks/useResource';
 import { currentWeekStart } from '../utils/dates';
+import { formatSavedAt, loadShoppingSelection } from '../utils/shopping-selection';
 
 export function WeekPage() {
   const [weekStart] = useState(currentWeekStart);
+  const [savedSelection] = useState(loadShoppingSelection);
   const { data, busy, error, reload } = useResource<WeekDay[]>(() => api.getWeek(weekStart), weekStart);
   const days = data ?? [];
   const pageState = error ? 'error' : busy ? 'loading' : 'data';
@@ -18,7 +20,7 @@ export function WeekPage() {
       title="Semana"
       subtitle="Siete días · 2–3 menús repetibles por día"
       state={pageState}
-      hasData={days.length > 0}
+      hasData={days.length > 0 || savedSelection !== null}
       error={error}
       onRetry={reload}
       emptyTitle="Aún no hay un plan semanal"
@@ -41,6 +43,18 @@ export function WeekPage() {
       <MessageBar intent="warning" className="state-message">
         <MessageBarBody><strong>Generación bloqueada.</strong> No hay un planificador aprobado con recetas y porciones revisadas.</MessageBarBody>
       </MessageBar>
+
+      {savedSelection && <section className="content-section" aria-label="Última selección de compras">
+        <SectionHeading detail={`Guardada ${formatSavedAt(savedSelection.savedAt)}`}>Última selección de compras</SectionHeading>
+        <div className="shopping-profile-summary">{savedSelection.participants.map((participant) => <span key={participant.personId}>{participant.personName}: {participant.peopleCount}</span>)}</div>
+        {savedSelection.menus.map((menu, index) => <Card appearance="outline" className="table-frame" key={index}>
+          <SectionHeading detail={`Días ${index * savedSelection.daysPerDish + 1} a ${(index + 1) * savedSelection.daysPerDish}`}>Menú {index + 1}</SectionHeading>
+          <Table aria-label={`Platillos del menú ${index + 1}`}>
+            <TableHeader><TableRow><TableHeaderCell>Comida</TableHeaderCell><TableHeaderCell>Platillo</TableHeaderCell></TableRow></TableHeader>
+            <TableBody>{menu.meals.map((meal) => <TableRow key={meal.mealTime}><TableCell>{meal.mealTime}</TableCell><TableCell>{meal.recipeName || 'Receta no disponible'}</TableCell></TableRow>)}</TableBody>
+          </Table>
+        </Card>)}
+      </section>}
 
       <section className="content-section">
         <SectionHeading detail="Estado actual">Plan semanal</SectionHeading>

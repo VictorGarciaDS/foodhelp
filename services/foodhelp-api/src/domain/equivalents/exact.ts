@@ -86,6 +86,16 @@ export function multiplyAmount(value: string, factor: number): string {
   return result.denominator === 1n ? result.numerator.toString() : `${result.numerator}/${result.denominator}`;
 }
 
+export function subtractAmounts(leftValue: string, rightValue: string): string {
+  const left = parseAmount(leftValue);
+  const right = parseAmount(rightValue);
+  const numerator = left.numerator * right.denominator - right.numerator * left.denominator;
+  const denominator = left.denominator * right.denominator;
+  const divisor = gcd(numerator, denominator);
+  const result = { numerator: numerator / divisor, denominator: denominator / divisor };
+  return result.denominator === 1n ? result.numerator.toString() : `${result.numerator}/${result.denominator}`;
+}
+
 export function divideRoundUp(amountValue: string, packageSizeValue: string): string {
   const amount = parseAmount(amountValue);
   const packageSize = parseAmount(packageSizeValue);

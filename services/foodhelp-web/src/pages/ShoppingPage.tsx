@@ -7,6 +7,7 @@ import { api } from '../api';
 import type { GeneratedShoppingList, RecipeSummary, ShoppingPlan } from '../api/types';
 import { PageFrame, SectionHeading } from '../components/PageFrame';
 import { useResource } from '../hooks/useResource';
+import { loadShoppingSelection, saveShoppingSelection, formatSavedAt, type SavedShoppingSelection } from '../utils/shopping-selection';
 
 type MealTime = (typeof mealTimes)[number];
 type MenuDay = { key: string; meals: Record<MealTime, string> };
@@ -28,6 +29,7 @@ export function ShoppingPage() {
   const [lastPlan, setLastPlan] = useState<ShoppingPlan | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savedSelection, setSavedSelection] = useState<SavedShoppingSelection | null>(loadShoppingSelection);
   const availableRecipes = (recipes ?? []).filter((recipe) => recipe.verifiedAt !== null && recipe.personId === null && recipe.mealTime !== null);
   const profiles = (people ?? []).map((person) => ({ ...person, count: profileCounts[person.id] ?? '1' }));
   const peopleCount = profiles.reduce((total, profile) => total + (Number.isFinite(Number(profile.count)) ? Number(profile.count) : 0), 0);
@@ -35,6 +37,7 @@ export function ShoppingPage() {
 
   const allMealsSelected = menuDays.length > 0 && menuDays.every((day) => mainMealTimes.every((mealTime) => Boolean(day.meals[mealTime])));
   const canCalculate = validCounts && peopleCount > 0 && allMealsSelected && !busy;
+  const canSave = validCounts && allMealsSelected && !busy;
 
   function resizeMenuDays(count: number) {
     if (!Number.isInteger(count) || count < 1 || count > 3) return;
@@ -74,6 +77,23 @@ export function ShoppingPage() {
     }
   }
 
+  function saveSelection() {
+    const selection: SavedShoppingSelection = {
+      savedAt: new Date().toISOString(),
+      daysPerDish: Number(daysPerDish),
+      menus: menuDays.map((day) => ({
+        meals: mainMealTimes.map((mealTime) => ({
+          mealTime,
+          recipeId: day.meals[mealTime],
+          recipeName: availableRecipes.find((recipe) => recipe.id === day.meals[mealTime])?.name ?? '',
+        })),
+      })),
+      participants: profiles.map((profile) => ({ personId: profile.id, personName: profile.name, peopleCount: Number(profile.count) })),
+    };
+    saveShoppingSelection(selection);
+    setSavedSelection(selection);
+  }
+
   const loadError = peopleError ?? recipesError;
   const pageState = loadError ? 'error' : peopleBusy || recipesBusy ? 'loading' : 'data';
 
@@ -99,7 +119,8 @@ export function ShoppingPage() {
               </section>;
             })}</div>
           </Card>)}
-          <div className="shopping-planner-actions"><Button type="button" icon={<AddRegular />} disabled={menuDays.length >= 3} onClick={() => resizeMenuDays(menuDays.length + 1)}>Añadir menú ({menuDays.length}/3)</Button><Button type="submit" appearance="primary" icon={<ShoppingBagRegular />} disabled={!canCalculate}>{busy ? 'Calculando...' : 'Calcular lista de compras'}</Button></div>
+          <div className="shopping-planner-actions"><Button type="button" icon={<AddRegular />} disabled={menuDays.length >= 3} onClick={() => resizeMenuDays(menuDays.length + 1)}>Añadir menú ({menuDays.length}/3)</Button><Button type="button" disabled={!canSave} onClick={saveSelection}>Guardar selección</Button><Button type="submit" appearance="primary" icon={<ShoppingBagRegular />} disabled={!canCalculate}>{busy ? 'Calculando...' : 'Calcular lista de compras'}</Button></div>
+          {savedSelection && <p className="muted">Última selección guardada: {formatSavedAt(savedSelection.savedAt)}. Puedes verla en Semana.</p>}
           {!availableRecipes.length && <Card appearance="outline" className="shopping-blocked"><WarningRegular /><p>Aún no hay recetas verificadas con ingredientes estructurados. Los borradores no se cuentan como recetas planificables. Edita una receta, ingresa cantidades por persona y verifica que coincida con la prescripción.</p></Card>}
         </section>
       </form>

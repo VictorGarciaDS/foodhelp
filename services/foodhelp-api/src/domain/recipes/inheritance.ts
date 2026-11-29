@@ -1,4 +1,4 @@
-import { equivalentFraction, multiplyAmounts, rationallyEqual, sumAmounts } from '../equivalents/exact';
+import { equivalentFraction, multiplyAmounts, rationallyEqual, subtractAmounts, sumAmounts } from '../equivalents/exact';
 
 export type PrescriptionRow = { group: string; equivalents: string; requirementKind: string };
 export type InheritedIngredient = { foodId: string; quantity: string | null; unit: string | null; group: string; isFreeConsumption: boolean };
@@ -69,3 +69,13 @@ export function planInheritance<T extends InheritedIngredient>(baseRows: Prescri
 
   return { mode, ingredients: adjusted, notes };
 }
+
+export function prescriptionDifference(baseRows: PrescriptionRow[], targetRows: PrescriptionRow[]): { group: string; equivalents: string }[] {
+  const base = exactGroups(baseRows);
+  const target = exactGroups(targetRows);
+  const groups = [...new Set([...base.keys(), ...target.keys()])];
+  return groups
+    .map((group) => ({ group, equivalents: subtractAmounts(target.get(group) ?? '0', base.get(group) ?? '0') }))
+    .filter((change) => change.equivalents !== '0');
+}
+

@@ -20,7 +20,11 @@ type ShoppingPdfItem = {
 export type ShoppingPdfData = {
   personName: string; days: number; peopleCount: number;
   participants?: { personName?: string; peopleCount?: number }[];
-  menu: { day: number; mealTime: string; recipeName: string; recipeId?: string }[];
+  menu: {
+    day: number; mealTime: string; recipeName: string; recipeId?: string;
+    prescription?: PrescriptionPdfRow[] | null;
+    adaptations?: { personName: string; changes: { group: string; equivalents: string }[] }[];
+  }[];
   recipes: { id: string; name: string; mealTime: string; instructions: string[]; personName?: string; baseRecipeId?: string | null; baseName?: string }[];
   items: ShoppingPdfItem[];
 };
@@ -36,6 +40,20 @@ const readable = (value: string) => {
   return Number.isInteger(decimal * 100) ? String(decimal) : value;
 };
 const amount = (value: string, unit: string) => `${readable(value)} ${value === '1' ? singular[unit] ?? unit : unit}`;
+type PrescriptionPdfRow = { group: string; equivalents: string; requirementKind: string };
+const portions = (value: string) => `${readable(value)} ${value === '1' ? 'porción' : 'porciones'}`;
+const prescriptionText = (rows: PrescriptionPdfRow[] | null | undefined) => {
+  if (!rows) return 'Sin datos de prescripción';
+  return rows.map((row) => row.requirementKind === 'free_guidance' ? `${groupLabel(row.group)} libres` : `${portions(row.equivalents)} de ${groupLabel(row.group)}`).join(' · ') || '—';
+};
+const adaptationText = (entry: ShoppingPdfData['menu'][number]) => {
+  if (!entry.prescription) return '—';
+  if (!entry.adaptations?.length) return 'Sin cambios';
+  return entry.adaptations.map(({ personName, changes }) => `${personName}: ${changes.map(({ group, equivalents }) => {
+    const reduced = equivalents.startsWith('-');
+    return `${portions(reduced ? equivalents.slice(1) : equivalents)} ${reduced ? 'menos' : 'más'} de ${groupLabel(group)}`;
+  }).join(', ')}`).join('\n');
+};
 
 export function streamShoppingPdf(response: Response, data: ShoppingPdfData): void {
   response.type('application/pdf');
@@ -74,14 +92,28 @@ export function streamShoppingPdf(response: Response, data: ShoppingPdfData): vo
     if (previous && previous.lastDay + 1 === day && previous.signature === signature) previous.lastDay = day;
     else menuGroups.push({ firstDay: day, lastDay: day, signature, entries });
   }
+  const menuColumns = [{ x: left, width: 70 }, { x: left + 70, width: 120 }, { x: left + 190, width: 140 }, { x: left + 330, width: width - 330 }];
   for (const { firstDay, lastDay, entries } of menuGroups) {
-    ensure(22 + entries.length * 16);
+    ensure(40);
     const label = firstDay === lastDay ? `Día ${firstDay}` : `Días ${firstDay}-${lastDay}`;
     doc.font('Helvetica-Bold').fontSize(10).fillColor(colors.primary).text(label, left);
+    doc.moveDown(0.2);
+    const headerY = doc.y;
+    for (const [index, header] of ['Comida', 'Receta', 'Prescripción base', 'Adaptaciones por comensal'].entries()) {
+      doc.fillColor(colors.muted).font('Helvetica-Bold').fontSize(8).text(header, menuColumns[index].x, headerY, { width: menuColumns[index].width });
+    }
+    doc.y = headerY + 14;
     for (const entry of entries) {
-      const y = doc.y + 2;
-      doc.font('Helvetica-Bold').fontSize(9.5).fillColor(colors.muted).text(mealTimeLabel(entry.mealTime), left + 10, y, { width: 80 });
-      doc.font('Helvetica').fillColor(colors.text).text(entry.recipeName, left + 92, y, { width: width - 92 });
+      const cells = [mealTimeLabel(entry.mealTime), entry.recipeName, prescriptionText(entry.prescription), adaptationText(entry)];
+      const fonts = ['Helvetica-Bold', 'Helvetica', 'Helvetica', 'Helvetica'];
+      const rowHeight = Math.max(18, ...cells.map((text, index) => doc.font(fonts[index]).fontSize(9).heightOfString(text, { width: menuColumns[index].width }) + 8));
+      ensure(rowHeight);
+      const y = doc.y;
+      cells.forEach((text, index) => {
+        doc.fillColor(index === 0 ? colors.muted : colors.text).font(fonts[index]).fontSize(9).text(text, menuColumns[index].x, y + 4, { width: menuColumns[index].width });
+      });
+      doc.moveTo(left, y + rowHeight).lineTo(left + width, y + rowHeight).lineWidth(0.4).strokeColor(colors.line).stroke();
+      doc.y = y + rowHeight;
     }
     doc.moveDown(0.5);
   }

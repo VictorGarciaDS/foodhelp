@@ -6,7 +6,7 @@ import {
   suggestionsRequestSchema, weekPathSchema, withZeroColacion,
 } from '@foodhelp/contracts';
 import type { RecipeEdit } from '@foodhelp/contracts';
-import { planInheritance, prescriptionFromIngredients, type PrescriptionRow } from '../domain/recipes/inheritance';
+import { planInheritance, prescriptionDifference, prescriptionFromIngredients, type PrescriptionRow } from '../domain/recipes/inheritance';
 import { mergeRecipeIngredients } from '../domain/recipes/ingredients';
 import { getPool } from '../db/pool';
 import { calculateEquivalent, divideRoundUp, equivalentFraction, multiplyAmount, multiplyAmounts, rationallyEqual, sumAmounts } from '../domain/equivalents/exact';
@@ -750,9 +750,12 @@ export function createApiRouter(): Router {
       }
     }
 
-    const foodIds = [...new Set([...ingredientTotals.values()].map((item) => item.foodId))];
+    const foodIds = [...new Set([
+      ...[...ingredientTotals.values()].map((item) => item.foodId),
+      ...[...recipes.values()].flatMap((recipe) => recipe.ingredients.map((ingredient) => ingredient.foodId)),
+    ])];
     const foodResult = foodIds.length ? await getPool().query(
-      `SELECT f.id, f.name, f.food_group AS "group", f.purchase_location AS "purchaseLocation",
+      `SELECT f.id, f.name, f.food_group AS "group", f.base_quantity AS "baseQuantity", f.purchase_location AS "purchaseLocation",
               COALESCE(jsonb_agg(jsonb_build_object(
                 'unitName', pu.unit_name, 'quantity', pu.quantity, 'unit', pu.ingredient_unit,
                 'purchaseQuantity', pu.purchase_quantity, 'purchaseUnit', pu.purchase_unit,
@@ -794,9 +797,30 @@ export function createApiRouter(): Router {
         .some((purchaseUnit) => purchaseUnit.isConfirmed && canonicalUnit(purchaseUnit.unit) === item.unit),
     })).sort((left, right) => left.name.localeCompare(right.name, 'es') || left.unit.localeCompare(right.unit, 'es'));
     const menuSelections = 'meals' in input ? input.meals.flatMap((meal) => meal.recipeIds.map((recipeId, day) => ({ day: day + 1, mealTime: meal.mealTime, recipeId }))) : usage;
+    const prescriptionFor = (recipe: { ingredients: RecipeEdit['ingredients'] }): PrescriptionRow[] | null => {
+      try { return prescriptionFromIngredients(recipe.ingredients, foods); } catch { return null; }
+    };
+    type MenuDetails = { prescription: PrescriptionRow[] | null; adaptations: { personName: string; changes: { group: string; equivalents: string }[] }[] };
+    const menuDetails = new Map<string, MenuDetails>();
+    if ('meals' in input) {
+      for (const [mealIndex, meal] of input.meals.entries()) {
+        meal.recipeIds.forEach((baseId, dayIndex) => {
+          if (menuDetails.has(baseId)) return;
+          const prescription = prescriptionFor(recipes.get(baseId)!);
+          const adaptations = prescription ? participants.flatMap((participant) => {
+            const copy = recipes.get(participant.meals[mealIndex].recipeIds[dayIndex]);
+            const copyPrescription = copy ? prescriptionFor(copy) : null;
+            const changes = copyPrescription ? prescriptionDifference(prescription, copyPrescription) : [];
+            return changes.length ? [{ personName: profileNames.get(participant.personId)!, changes }] : [];
+          }) : [];
+          menuDetails.set(baseId, { prescription, adaptations });
+        });
+      }
+    }
     const menu = menuSelections.flatMap((entry) => Array.from({ length: daysPerDish }, (_value, offset) => ({
       day: (entry.day - 1) * daysPerDish + offset + 1,
       mealTime: entry.mealTime, recipeName: recipes.get(entry.recipeId)!.name as string, recipeId: entry.recipeId,
+      ...(menuDetails.get(entry.recipeId) ?? {}),
     })));
     const selectedRecipes = recipeIds.map((id) => {
       const recipe = recipes.get(id)!;

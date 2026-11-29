@@ -73,6 +73,33 @@ describe('shopping PDF', () => {
       expect(texts.indexOf('Comensales')).toBeLessThan(texts.indexOf('Menú'));
     } finally { text.mockRestore(); }
   });
+  it('shows the base prescription and per-person adaptations in the menu table', async () => {
+    const text = vi.spyOn(PDFDocument.prototype, 'text');
+    try {
+      await render({
+        personName: 'Familia', days: 1, peopleCount: 2, items: [], recipes: [],
+        menu: [
+          {
+            day: 1, mealTime: 'Comida', recipeName: 'Pollo',
+            prescription: [
+              { group: 'Cereales y leguminosas', equivalents: '2', requirementKind: 'exact' },
+              { group: 'Proteinas', equivalents: '3', requirementKind: 'exact' },
+            ],
+            adaptations: [{ personName: 'V\u00edctor', changes: [
+              { group: 'Cereales y leguminosas', equivalents: '1' },
+              { group: 'Proteinas', equivalents: '-1/2' },
+            ] }],
+          },
+          { day: 1, mealTime: 'Cena', recipeName: 'Sopa', prescription: [], adaptations: [] },
+        ],
+      });
+      const texts = text.mock.calls.map(([value]) => String(value));
+      expect(texts).toContain('Prescripci\u00f3n base');
+      expect(texts).toContain('2 porciones de Cereales y leguminosas \u00b7 3 porciones de Prote\u00ednas');
+      expect(texts).toContain('V\u00edctor: 1 porci\u00f3n m\u00e1s de Cereales y leguminosas, 0.5 porciones menos de Prote\u00ednas');
+      expect(texts).toContain('Sin cambios');
+    } finally { text.mockRestore(); }
+  });
   it('places saved steps between menu and list in meal order', async () => {
     const text = vi.spyOn(PDFDocument.prototype, 'text');
     try {

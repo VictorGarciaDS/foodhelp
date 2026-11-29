@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planInheritance, prescriptionFromIngredients, type InheritedIngredient } from './inheritance';
+import { planInheritance, prescriptionDifference, prescriptionFromIngredients, type InheritedIngredient } from './inheritance';
 
 const exact = (group: string, equivalents: string) => ({ group, equivalents, requirementKind: 'exact' });
 const beans: InheritedIngredient = { foodId: 'beans', quantity: '1/2', unit: 'tazas', group: 'Cereales y leguminosas', isFreeConsumption: false };
@@ -7,6 +7,16 @@ const peach: InheritedIngredient = { foodId: 'peach', quantity: '4', unit: 'piez
 const lettuce: InheritedIngredient = { foodId: 'lettuce', quantity: '1', unit: 'tazas', group: 'Verduras', isFreeConsumption: true };
 
 describe('recipe inheritance between profiles', () => {
+  it('reports signed per-group differences between a base and a person copy', () => {
+    const base = [exact('Cereales y leguminosas', '1'), exact('Frutas', '2'), { group: 'Verduras', equivalents: '1', requirementKind: 'free_guidance' }];
+    const copy = [exact('Cereales y leguminosas', '2'), exact('Frutas', '3/2'), exact('Proteinas', '1')];
+    expect(prescriptionDifference(base, copy)).toEqual([
+      { group: 'Cereales y leguminosas', equivalents: '1' },
+      { group: 'Frutas', equivalents: '-1/2' },
+      { group: 'Proteinas', equivalents: '1' },
+    ]);
+    expect(prescriptionDifference(base, base)).toEqual([]);
+  });
   it('derives base proportions without depending on a person prescription', () => {
     const rows = prescriptionFromIngredients([beans, peach, lettuce], new Map([
       ['beans', { baseQuantity: '1/2' }], ['peach', { baseQuantity: '2' }],
