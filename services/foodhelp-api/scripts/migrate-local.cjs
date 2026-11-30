@@ -12,6 +12,8 @@ function localDatabaseUrl(value) {
   }
 }
 
+let currentMigration = '';
+
 async function migrate() {
   const connectionString = process.env.DATABASE_URL;
   let databaseHost = '';
@@ -21,7 +23,9 @@ async function migrate() {
   const localAllowed = isLocal && process.env.FOODHELP_ALLOW_LOCAL_MIGRATIONS === '1';
   const neonAllowed = isNeon && process.env.FOODHELP_ALLOW_NEON_MIGRATIONS === '1';
   if (!localAllowed && !neonAllowed) {
-    throw new Error('Migrations require the matching explicit opt-in and a loopback or Neon DATABASE_URL.');
+    const configError = new Error('Migrations require the matching explicit opt-in and a loopback or Neon DATABASE_URL.');
+    configError.code = 'MIGRATION_CONFIG';
+    throw configError;
   }
 
   const client = new Client({
@@ -39,6 +43,7 @@ async function migrate() {
     const directory = path.resolve(__dirname, '../src/db/migrations');
     const migrations = fs.readdirSync(directory).filter((name) => name.endsWith('.sql')).sort();
     for (const name of migrations) {
+      currentMigration = name;
       const applied = await client.query('SELECT 1 FROM foodhelp.schema_migrations WHERE name = $1', [name]);
       if (applied.rowCount) continue;
 
@@ -60,6 +65,8 @@ async function migrate() {
 
 migrate().catch((error) => {
   const code = error && typeof error === 'object' && typeof error.code === 'string' ? error.code : 'UNKNOWN';
-  console.error(`Migration failed (${code}). Verify the explicit migration opt-in and database configuration.`);
+  const where = currentMigration ? ` in ${currentMigration}` : '';
+  const detail = error && typeof error.message === 'string' ? error.message : 'no details';
+  console.error(`Migration failed${where} (${code}): ${detail}`);
   process.exitCode = 1;
 });

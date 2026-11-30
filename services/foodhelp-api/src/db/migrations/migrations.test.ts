@@ -148,6 +148,6 @@ describe('foodhelp schema migration', () => {
       },
     });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('Migration failed (UNKNOWN).');
+    expect(result.stderr).toContain('Migration failed (MIGRATION_CONFIG):');
   });
 });
