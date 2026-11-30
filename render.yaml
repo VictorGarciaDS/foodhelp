@@ -15,3 +15,5 @@ services:
         sync: false
       - key: DATABASE_URL
         sync: false
+      - key: FOODHELP_ALLOW_NEON_MIGRATIONS
+        value: "1"
