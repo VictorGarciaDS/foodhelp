@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "start": "node scripts/migrate-local.cjs && node dist/server.js",
+    "start": "node scripts/migrate-local.cjs || echo 'Migrations failed; starting the API anyway (see error above)'; node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "test": "vitest run",
     "migrate:local": "node scripts/migrate-local.cjs",
