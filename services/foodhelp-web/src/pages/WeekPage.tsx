@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Card, MessageBar, MessageBarBody, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from '@fluentui/react-components';
 import { CalendarRegular, DocumentRegular, LockClosedRegular } from '@fluentui/react-icons';
+import { mealTimeLabel } from '@foodhelp/contracts';
 import { api } from '../api';
 import type { WeekDay } from '../api/types';
 import { PageFrame, SectionHeading } from '../components/PageFrame';
@@ -66,7 +67,7 @@ export function WeekPage() {
           <SectionHeading detail={`Días ${index * savedSelection.daysPerDish + 1} a ${(index + 1) * savedSelection.daysPerDish}`}>Menú {index + 1}</SectionHeading>
           <Table aria-label={`Platillos del menú ${index + 1}`}>
             <TableHeader><TableRow><TableHeaderCell>Comida</TableHeaderCell><TableHeaderCell>Platillo</TableHeaderCell></TableRow></TableHeader>
-            <TableBody>{menu.meals.map((meal) => <TableRow key={meal.mealTime}><TableCell>{meal.mealTime}</TableCell><TableCell>{meal.recipeName || 'Receta no disponible'}</TableCell></TableRow>)}</TableBody>
+            <TableBody>{menu.meals.map((meal) => <TableRow key={meal.mealTime}><TableCell>{mealTimeLabel(meal.mealTime)}</TableCell><TableCell>{meal.recipeName || 'Receta no disponible'}</TableCell></TableRow>)}</TableBody>
           </Table>
         </Card>)}
       </section>}

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Button, Card, Field, Input, Select, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from '@fluentui/react-components';
 import { AddRegular, DocumentRegular, ShoppingBagRegular, WarningRegular } from '@fluentui/react-icons';
-import { canRepeatShoppingMeal, mainMealTimes, mealTimes, type Person } from '@foodhelp/contracts';
+import { canRepeatShoppingMeal, mainMealTimes, mealTimeLabel, mealTimes, type Person } from '@foodhelp/contracts';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import type { GeneratedShoppingList, RecipeSummary, ShoppingPlan } from '../api/types';
@@ -36,8 +36,12 @@ export function ShoppingPage() {
   const validCounts = profiles.length > 0 && profiles.every((profile) => profile.count.trim() !== '' && Number.isInteger(Number(profile.count)) && Number(profile.count) >= 0 && Number(profile.count) <= 31);
 
   const allMealsSelected = menuDays.length > 0 && menuDays.every((day) => mainMealTimes.every((mealTime) => Boolean(day.meals[mealTime])));
-  const canCalculate = validCounts && peopleCount > 0 && allMealsSelected && !busy;
-  const canSave = validCounts && allMealsSelected && !busy;
+  // La colación es opcional y se incluye solo si está elegida en todos los menús.
+  const colacionDays = menuDays.filter((day) => day.meals.Colacion).length;
+  const colacionPartial = colacionDays > 0 && colacionDays < menuDays.length;
+  const shoppingMealTimes: readonly MealTime[] = colacionDays === menuDays.length ? mealTimes : mainMealTimes;
+  const canCalculate = validCounts && peopleCount > 0 && allMealsSelected && !colacionPartial && !busy;
+  const canSave = validCounts && allMealsSelected && !colacionPartial && !busy;
 
   function resizeMenuDays(count: number) {
     if (!Number.isInteger(count) || count < 1 || count > 3) return;
@@ -64,7 +68,7 @@ export function ShoppingPage() {
     }
     setBusy(true);
     try {
-      const meals = mainMealTimes.map((mealTime) => ({ mealTime, recipeIds: menuDays.map((day) => day.meals[mealTime]) }));
+      const meals = shoppingMealTimes.map((mealTime) => ({ mealTime, recipeIds: menuDays.map((day) => day.meals[mealTime]) }));
       const plan: ShoppingPlan = { days: menuDays.length, daysPerDish: Number(daysPerDish), meals,
         participants: profiles.map((profile) => ({ personId: profile.id, peopleCount: Number(profile.count) })),
       };
@@ -82,7 +86,7 @@ export function ShoppingPage() {
       savedAt: new Date().toISOString(),
       daysPerDish: Number(daysPerDish),
       menus: menuDays.map((day) => ({
-        meals: mainMealTimes.map((mealTime) => ({
+        meals: shoppingMealTimes.map((mealTime) => ({
           mealTime,
           recipeId: day.meals[mealTime],
           recipeName: availableRecipes.find((recipe) => recipe.id === day.meals[mealTime])?.name ?? '',
@@ -110,15 +114,17 @@ export function ShoppingPage() {
           <div className="shopping-profiles">{profiles.map((profile) => <Field label={profile.name} key={profile.id} required><Input aria-label={`Personas a la mesa: ${profile.name}`} type="number" min="0" max="31" step="1" value={profile.count} onChange={(_event, value) => { setProfileCounts((current) => ({ ...current, [profile.id]: value.value })); setResult(null); }} required /></Field>)}</div>
           {menuDays.map((day, dayIndex) => <Card appearance="outline" className="shopping-participant" key={day.key}>
             <div className="shopping-planner-heading"><SectionHeading detail={`Días ${dayIndex * Number(daysPerDish) + 1} a ${(dayIndex + 1) * Number(daysPerDish)}`}>Menú {dayIndex + 1}</SectionHeading></div>
-            <div className="shopping-meal-grid">{mainMealTimes.map((mealTime) => {
+            <div className="shopping-meal-grid">{mealTimes.map((mealTime) => {
+              const optional = mealTime === 'Colacion';
               const previousId = dayIndex && !canRepeatShoppingMeal(mealTime) ? menuDays[dayIndex - 1].meals[mealTime] : '';
               const options = availableRecipes.filter((recipe) => recipe.mealTime === mealTime && recipe.id !== previousId);
               return <section className="shopping-meal" key={`${day.key}-${mealTime}`}>
-                <Field label={mealTime} required><Select value={day.meals[mealTime]} onChange={(event) => updateMeal(day.key, mealTime, event.currentTarget.value)} required><option value="" disabled>Seleccionar platillo</option>{options.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}</Select></Field>
+                <Field label={mealTimeLabel(mealTime)} required={!optional}><Select value={day.meals[mealTime]} onChange={(event) => updateMeal(day.key, mealTime, event.currentTarget.value)} required={!optional}><option value="" disabled={!optional}>{optional ? 'Sin colación' : 'Seleccionar platillo'}</option>{options.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}</Select></Field>
                 {!options.length && <p className="shopping-no-recipes">{previousId ? 'No hay otra receta base verificada disponible para evitar repetir.' : <>Sin recetas base verificadas. <Link to="/recipes">Agrega una receta</Link>.</>}</p>}
               </section>;
             })}</div>
           </Card>)}
+          {colacionPartial && <p className="muted">Elige colación en todos los menús o en ninguno.</p>}
           <div className="shopping-planner-actions"><Button type="button" icon={<AddRegular />} disabled={menuDays.length >= 3} onClick={() => resizeMenuDays(menuDays.length + 1)}>Añadir menú ({menuDays.length}/3)</Button><Button type="button" disabled={!canSave} onClick={saveSelection}>Guardar selección</Button><Button type="submit" appearance="primary" icon={<ShoppingBagRegular />} disabled={!canCalculate}>{busy ? 'Calculando...' : 'Calcular lista de compras'}</Button></div>
           {savedSelection && <p className="muted">Última selección guardada: {formatSavedAt(savedSelection.savedAt)}. Puedes verla en Semana.</p>}
           {!availableRecipes.length && <Card appearance="outline" className="shopping-blocked"><WarningRegular /><p>Aún no hay recetas verificadas con ingredientes estructurados. Los borradores no se cuentan como recetas planificables. Edita una receta, ingresa cantidades por persona y verifica que coincida con la prescripción.</p></Card>}
