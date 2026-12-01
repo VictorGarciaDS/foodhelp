@@ -63,6 +63,7 @@ describe('catalog and prescription routes', () => {
   function mockSharedShopping(fixture: ReturnType<typeof sharedShoppingFixture>, recipeRows = [...fixture.bases, ...fixture.copies]) {
     database.query.mockResolvedValueOnce({ rows: fixture.profiles, rowCount: fixture.profiles.length });
     database.query.mockResolvedValueOnce({ rows: recipeRows, rowCount: recipeRows.length });
+    fixture.profiles.forEach(() => database.query.mockResolvedValueOnce({ rows: [], rowCount: 0 }));
     database.query.mockResolvedValueOnce({ rows: [{ id: fixture.foodId, name: 'Ingrediente comun', group: 'Cereales y leguminosas', purchaseUnits: [
       { unitName: 'paquetes', quantity: '12', unit: 'piezas', purchaseQuantity: '1', purchaseUnit: 'paquetes', isConfirmed: true, isApproximate: false, roundUp: true },
     ] }], rowCount: 1 });
@@ -102,6 +103,26 @@ describe('catalog and prescription routes', () => {
     expect(result.participants.every((profile: { peopleCount: number }) => profile.peopleCount === 1)).toBe(true);
   });
 
+  it('does not require an adapted copy for a meal time the profile does not eat', async () => {
+    const fixture = sharedShoppingFixture();
+    const skipped = fixture.profiles[2].id;
+    const recipeRows = [...fixture.bases, ...fixture.copies.filter((copy) => !(copy.personId === skipped && copy.mealTime === 'Desayuno'))];
+    database.query.mockResolvedValueOnce({ rows: fixture.profiles, rowCount: fixture.profiles.length });
+    database.query.mockResolvedValueOnce({ rows: recipeRows, rowCount: recipeRows.length });
+    fixture.profiles.forEach((profile) => database.query.mockResolvedValueOnce({
+      rows: profile.id === skipped ? [{ mealTime: 'Desayuno', group: 'Frutas', equivalents: '0', requirementKind: 'exact' }] : [],
+      rowCount: profile.id === skipped ? 1 : 0,
+    }));
+    database.query.mockResolvedValueOnce({ rows: [{ id: fixture.foodId, name: 'Ingrediente comun', group: 'Cereales y leguminosas', purchaseUnits: [
+      { unitName: 'paquetes', quantity: '12', unit: 'piezas', purchaseQuantity: '1', purchaseUnit: 'paquetes', isConfirmed: true, isApproximate: false, roundUp: true },
+    ] }], rowCount: 1 });
+    const response = await request('/shopping-list/calculate', 'POST', { days: 1, meals: fixture.meals });
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.usage.some((entry: { personId: string; mealTime: string }) => entry.personId === skipped && entry.mealTime === 'Desayuno')).toBe(false);
+    expect(result.usage.some((entry: { personId: string }) => entry.personId === skipped)).toBe(true);
+  });
+
   it.each(['missing', 'draft', 'unlinked'])('blocks an unavailable adapted copy instead of using base quantities: %s', async (problem) => {
     const fixture = sharedShoppingFixture();
     const first = fixture.copies[0];
@@ -114,7 +135,7 @@ describe('catalog and prescription routes', () => {
     const result = await response.json();
     expect(result.error.message).toContain('Patricia');
     expect(result.error.message).toContain(fixture.bases[0].name);
-    expect(database.query).toHaveBeenCalledTimes(2);
+    expect(database.query).toHaveBeenCalledTimes(3);
   });
 
   it('does not require an adapted copy for a profile excluded with zero diners', async () => {

@@ -609,19 +609,27 @@ export function createApiRouter(): Router {
       recipes = new Map(result.rows.map((recipe) => [recipe.id, recipe]));
       const copies = new Map(result.rows.filter((recipe) => recipe.personId !== null && recipe.baseRecipeId)
         .map((recipe) => [`${recipe.personId}\u0000${recipe.baseRecipeId}`, recipe]));
-      participants = profiles.map((profile) => ({ ...profile, meals: input.meals.map((meal) => ({
-        mealTime: meal.mealTime,
-        recipeIds: meal.recipeIds.map((baseId) => {
-          const base = recipes.get(baseId);
-          if (!base || base.personId !== null || base.mealTime !== meal.mealTime) throw new ApiError(422, 'VALIDATION_ERROR', 'Selecciona recetas base del tiempo de comida correspondiente.');
-          if (!base.verifiedAt) throw new ApiError(409, 'MENU_BLOCKED', `La receta base "${base.name}" no está verificada.`);
-          const copy = copies.get(`${profile.personId}\u0000${baseId}`);
-          if (!copy || !copy.verifiedAt || copy.mealTime !== meal.mealTime) {
-            throw new ApiError(409, 'MENU_BLOCKED', `${profileNames.get(profile.personId)}: "${base.name}" no tiene una copia adaptada y verificada para este tiempo de comida.`);
-          }
-          return copy.id as string;
-        }),
-      })) }));
+      participants = [];
+      for (const profile of profiles) {
+        const targetRows = await latestPrescriptionRows(profile.personId);
+        const meals = input.meals.filter((meal) => {
+          const rows = targetRows.get(meal.mealTime) ?? [];
+          return !rows.length || eatsMealTime(rows);
+        }).map((meal) => ({
+          mealTime: meal.mealTime,
+          recipeIds: meal.recipeIds.map((baseId) => {
+            const base = recipes.get(baseId);
+            if (!base || base.personId !== null || base.mealTime !== meal.mealTime) throw new ApiError(422, 'VALIDATION_ERROR', 'Selecciona recetas base del tiempo de comida correspondiente.');
+            if (!base.verifiedAt) throw new ApiError(409, 'MENU_BLOCKED', `La receta base "${base.name}" no está verificada.`);
+            const copy = copies.get(`${profile.personId}\u0000${baseId}`);
+            if (!copy || !copy.verifiedAt || copy.mealTime !== meal.mealTime) {
+              throw new ApiError(409, 'MENU_BLOCKED', `${profileNames.get(profile.personId)}: "${base.name}" no tiene una copia adaptada y verificada para este tiempo de comida.`);
+            }
+            return copy.id as string;
+          }),
+        }));
+        participants.push({ ...profile, meals });
+      }
     } else {
       const participant = input.participants[0];
       const person = await getPool().query<{ name: string }>('SELECT name FROM foodhelp.people WHERE id = $1', [participant.personId]);
