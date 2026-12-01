@@ -184,10 +184,6 @@ export const sharedShoppingPlanSchema = z.object({
   }
 });
 export const shoppingPlanSchema = z.union([legacyShoppingPlanSchema, sharedShoppingPlanSchema]);
-export const suggestionsRequestSchema = z.object({
-  weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), peopleIds: z.array(z.string().uuid()).min(1),
-});
-export const generateMenuRequestSchema = suggestionsRequestSchema;
 export const weekPathSchema = z.object({ weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
 export const shoppingListQuerySchema = z.object({ peopleIds: z.array(z.string().uuid()).min(1) });
 export const idPathSchema = z.object({ id: z.string().uuid() });

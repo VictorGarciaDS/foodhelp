@@ -5,7 +5,7 @@
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "start": "node scripts/migrate-local.cjs || echo 'Migrations failed; starting the API anyway (see error above)'; node dist/server.js",
+    "start": "npm run migrate:neon && node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "test": "vitest run",
     "migrate:local": "node scripts/migrate-local.cjs",
@@ -20,6 +20,7 @@
     "helmet": "^8.1.0",
     "pdfkit": "^0.17.2",
     "pg": "^8.16.3",
+    "sharp": "^0.35.6",
     "zod": "^3.25.76"
   },
   "devDependencies": {

@@ -8,12 +8,12 @@ import type { GeneratedShoppingList, RecipeSummary, ShoppingPlan } from '../api/
 import { PageFrame, SectionHeading } from '../components/PageFrame';
 import { useResource } from '../hooks/useResource';
 import { loadShoppingSelection, saveShoppingSelection, formatSavedAt, type SavedShoppingSelection } from '../utils/shopping-selection';
+import { amountForDisplay } from '../utils/amounts';
 
 type MealTime = (typeof mealTimes)[number];
 type MenuDay = { key: string; meals: Record<MealTime, string> };
 const emptyMeals = (): Record<MealTime, string> => ({ Desayuno: '', Almuerzo: '', Comida: '', Cena: '', Colacion: '' });
 const createDay = (): MenuDay => ({ key: crypto.randomUUID(), meals: emptyMeals() });
-const amountForDisplay = (value: string) => value.replace('/', ' / ');
 const purchaseUnitForDisplay = (quantity: string, unit: string) => quantity === '1'
   ? ({ paquetes: 'paquete', docenas: 'docena', kilogramos: 'kilogramo', litros: 'litro', gramos: 'gramo', mililitros: 'mililitro' }[unit] ?? unit)
   : unit;

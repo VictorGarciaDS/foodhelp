@@ -83,6 +83,9 @@ export const api: ApiClient = {
 	async createRecipe(input) {
 		return (await requestJson<{ recipe: Awaited<ReturnType<ApiClient['getRecipe']>> }>('/recipes', { method: 'POST', body: JSON.stringify(input) })).recipe;
 	},
+	async uploadRecipeImage(file) {
+		return requestJson<{ imageUrl: string }>('/recipes/images', { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
+	},
 	async updateRecipe(recipeId, input) {
 		return (await requestJson<{ recipe: Awaited<ReturnType<ApiClient['getRecipe']>> }>(`/recipes/${recipeId}`, { method: 'PUT', body: JSON.stringify(input) })).recipe;
 	},
@@ -93,9 +96,6 @@ export const api: ApiClient = {
 			if ((caught as { status?: number }).status === 404) return [];
 			throw caught;
 		}
-	},
-	async generateMenu(weekStart, peopleIds) {
-		await requestJson('/menus/generate', { method: 'POST', body: JSON.stringify({ weekStart, peopleIds }) });
 	},
 	async getShopping(weekStart, peopleIds) {
 		const query = new URLSearchParams();

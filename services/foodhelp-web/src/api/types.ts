@@ -38,9 +38,9 @@ export interface ApiClient {
   findRecipeMatches(input: RecipeDiscovery): Promise<RecipeMatch[]>;
   getRecipe(recipeId: string): Promise<RecipeDetail>;
   createRecipe(input: RecipeEdit): Promise<RecipeDetail>;
+  uploadRecipeImage(file: File): Promise<{ imageUrl: string }>;
   updateRecipe(recipeId: string, input: RecipeEdit): Promise<RecipeDetail>;
   getWeek(weekStart: string): Promise<WeekDay[]>;
-  generateMenu(weekStart: string, peopleIds: string[]): Promise<void>;
   getShopping(weekStart: string, peopleIds: string[]): Promise<ShoppingItem[]>;
   calculateShopping(input: ShoppingPlan): Promise<GeneratedShoppingList>;
   downloadShoppingPdf(input: ShoppingPlan): Promise<void>;

@@ -1,7 +1,7 @@
-import { Router } from 'express';
+import { Router, raw } from 'express';
 import { z } from 'zod';
 import {
-  calculateEquivalentSchema, canRepeatShoppingMeal, createFoodSchema, createPersonSchema, foodPurchaseUnitsSchema, generateMenuRequestSchema, recipeDiscoverySchema, recipeEditSchema, shoppingPlanSchema,
+  calculateEquivalentSchema, canRepeatShoppingMeal, createFoodSchema, createPersonSchema, foodPurchaseUnitsSchema, recipeDiscoverySchema, recipeEditSchema, shoppingPlanSchema,
   idPathSchema, inheritRecipesSchema, pdfRequestSchema, personPathSchema, prescriptionPathSchema, prescriptionSchema, shoppingListQuerySchema,
   weekPathSchema, withZeroColacion,
 } from '@foodhelp/contracts';
@@ -10,8 +10,8 @@ import { eatsMealTime, planInheritance, prescriptionDifference, prescriptionFrom
 import { mergeRecipeIngredients } from '../domain/recipes/ingredients';
 import { getPool } from '../db/pool';
 import { calculateEquivalent, divideRoundUp, equivalentFraction, multiplyAmount, multiplyAmounts, rationallyEqual, sumAmounts } from '../domain/equivalents/exact';
-import { getGenerationBlockReason } from '../domain/menus/generation-readiness';
 import { streamPdf, streamShoppingPdf } from '../exports/pdf';
+import { maxRecipeImageBytes, recipeImageContentTypes, saveRecipeImage } from '../images/recipe-images';
 import { ApiError, parseRequest } from '../errors';
 
 const foodIdPathSchema = z.object({ foodId: z.string().uuid() });
@@ -181,30 +181,6 @@ async function synchronizeRecipes(personId: string, pool: RecipeDatabase = getPo
     );
   }
   return { copied: recipes.rowCount ?? 0, ...summary };
-}
-
-async function getGenerationReadiness(weekStart: string, peopleIds: string[]) {
-  const result = await getPool().query<{ ready: boolean; savedRecipes: boolean; verifiedFoods: boolean }>(
-    `SELECT
-       EXISTS (SELECT 1 FROM foodhelp.foods WHERE verified_at IS NOT NULL AND NOT is_free_consumption) AS "verifiedFoods",
-       EXISTS (SELECT 1 FROM foodhelp.recipes WHERE verified_at IS NOT NULL) AS "savedRecipes",
-       cardinality($1::uuid[]) > 0
-       AND NOT EXISTS (
-         SELECT 1 FROM unnest($1::uuid[]) AS selected(person_id)
-         LEFT JOIN foodhelp.people p ON p.id = selected.person_id
-         LEFT JOIN foodhelp.prescriptions pr ON pr.person_id = p.id
-           AND pr.month = date_trunc('month', $2::date)::date AND pr.reviewed_at IS NOT NULL
-         WHERE p.id IS NULL OR pr.id IS NULL
-           OR NOT EXISTS (SELECT 1 FROM foodhelp.prescription_items pi WHERE pi.prescription_id = pr.id)
-           OR EXISTS (
-             SELECT 1 FROM foodhelp.prescription_items pi
-             JOIN foodhelp.foods f ON f.id = pi.preferred_food_id
-             WHERE pi.prescription_id = pr.id AND (f.portion_pending OR f.verified_at IS NULL)
-           )
-       ) AS ready`,
-    [peopleIds, weekStart],
-  );
-  return result.rows[0];
 }
 
 export function createApiRouter(): Router {
@@ -468,6 +444,12 @@ export function createApiRouter(): Router {
     for (const person of people.rows) await synchronizeRecipes(person.id, client);
   }
 
+  router.post('/recipes/images', raw({ type: recipeImageContentTypes, limit: maxRecipeImageBytes }), async (request, response) => {
+    const data = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
+    const imageUrl = await saveRecipeImage(data, String(request.headers['content-type'] ?? '').split(';')[0].trim());
+    response.status(201).json({ imageUrl });
+  });
+
   router.post('/recipes', async (request, response) => {
     const input = parseRequest(recipeEditSchema, request.body);
     if (input.personId !== null) throw new ApiError(422, 'VALIDATION_ERROR', recipeBaseOnlyMessage);
@@ -549,18 +531,6 @@ export function createApiRouter(): Router {
     );
     if (result.rowCount === 0) throw new ApiError(404, 'NOT_FOUND', 'No hay un menu guardado para esta semana.');
     response.json({ weekStart, days: result.rows });
-  });
-
-  router.post('/menus/generate', async (request, response) => {
-    const input = parseRequest(generateMenuRequestSchema, request.body);
-    const readiness = await getGenerationReadiness(input.weekStart, input.peopleIds);
-    const reason = getGenerationBlockReason({
-      verifiedFoods: Boolean(readiness?.verifiedFoods),
-      prescriptionsReviewed: Boolean(readiness?.ready),
-      plannerApproved: false,
-    });
-    if (reason) throw new ApiError(409, 'MENU_BLOCKED', reason);
-    response.status(501).json({ error: { code: 'MENU_BLOCKED', message: 'No hay un planificador clínico aprobado.', details: null } });
   });
 
   router.get('/shopping-list/:weekStart', async (request, response) => {

@@ -44,7 +44,6 @@ describe('API health endpoint', () => {
       { path: '/api/recipes' },
       { path: `/api/recipes/${personId}` },
       { path: `/api/menus/${weekStart}` },
-      { path: '/api/menus/generate', method: 'POST', body: { weekStart, peopleIds: [personId] } },
       { path: `/api/shopping-list/${weekStart}?peopleIds=${personId}` },
       { path: '/api/exports/pdf', method: 'POST', body: { kind: 'menu', weekStart, peopleIds: [personId] } },
     ];

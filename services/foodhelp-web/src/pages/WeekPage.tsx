@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, MessageBar, MessageBarBody, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from '@fluentui/react-components';
+import { Button, Card, Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from '@fluentui/react-components';
 import { CalendarRegular, DocumentRegular, LockClosedRegular } from '@fluentui/react-icons';
 import { mealTimeLabel } from '@foodhelp/contracts';
 import { api } from '../api';
@@ -33,7 +33,7 @@ export function WeekPage() {
         <div className="hero-copy">
           <span className="hero-eyebrow"><span className="status-dot status-dot-light" />PLANIFICACIÓN PENDIENTE</span>
           <h2 id="week-hero-title">Una semana familiar, con datos verificados.</h2>
-          <p>FoodHelp no completa porciones ni recetas clínicas por cuenta propia. La generación seguirá bloqueada hasta revisar los datos reales.</p>
+          <p>FoodHelp no completa porciones ni recetas clínicas por cuenta propia. Las recetas y porciones se revisan manualmente.</p>
           <div className="hero-actions">
             <Button as="a" href="/people" appearance="primary" icon={<LockClosedRegular />}>Revisar datos</Button>
             <Button appearance="secondary" icon={<DocumentRegular />} disabled title="Disponible después de revisar un menú">Exportar menú PDF</Button>
@@ -41,10 +41,6 @@ export function WeekPage() {
         </div>
         <div className="hero-date"><CalendarRegular /><span>Semana del</span><strong>{weekStart}</strong></div>
       </section>
-
-      <MessageBar intent="warning" className="state-message">
-        <MessageBarBody><strong>Generación bloqueada.</strong> No hay un planificador aprobado con recetas y porciones revisadas.</MessageBarBody>
-      </MessageBar>
 
       <section className="content-section">
         <SectionHeading detail="Estado actual">Plan semanal</SectionHeading>
@@ -57,7 +53,6 @@ export function WeekPage() {
       </section>
       <div className="action-row">
         <Button appearance="secondary" icon={<DocumentRegular />} disabled title="No hay menús revisados para exportar">Exportar menú PDF</Button>
-        <Button appearance="primary" icon={<LockClosedRegular />} disabled title="La generación requiere datos reales revisados">Generar semana</Button>
       </div>
     </PageFrame>
       {savedSelection && <section className="content-section" aria-label="Última selección de compras">

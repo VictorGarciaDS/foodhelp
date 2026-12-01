@@ -14,6 +14,18 @@ function localDatabaseUrl(value) {
 
 let currentMigration = '';
 
+async function connectWithRetry(client, attempts = 5) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await client.connect();
+      return;
+    } catch (error) {
+      if (attempt >= attempts) throw error;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+    }
+  }
+}
+
 async function migrate() {
   const connectionString = process.env.DATABASE_URL;
   let databaseHost = '';
@@ -33,7 +45,7 @@ async function migrate() {
     ssl: isNeon ? { rejectUnauthorized: true } : false,
   });
   try {
-    await client.connect();
+    await connectWithRetry(client);
     await client.query('CREATE SCHEMA IF NOT EXISTS foodhelp');
     await client.query(`CREATE TABLE IF NOT EXISTS foodhelp.schema_migrations (
       name text PRIMARY KEY,

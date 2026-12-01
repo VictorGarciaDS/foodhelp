@@ -7,6 +7,7 @@ import { config } from './config';
 import { createApiRouter } from './routes/api';
 import { authLimiter, requirePrivateAccess } from './security/basic-auth';
 import { csrfProtection } from './security/csrf';
+import { defaultImagesRoot } from './images/recipe-images';
 
 export function createApp(): express.Express {
   const app = express();
@@ -35,6 +36,7 @@ export function createApp(): express.Express {
   app.use('/api', (_request, _response, next) => next(new ApiError(404, 'NOT_FOUND', 'Ruta de API no encontrada.')));
 
   const webDist = path.resolve(__dirname, '../../foodhelp-web/dist');
+  app.use('/images', express.static(defaultImagesRoot, { index: false }));
   app.use(express.static(webDist, { index: false }));
   app.get('/{*path}', (_request, response, next) => {
     response.setHeader('Cache-Control', 'no-store');

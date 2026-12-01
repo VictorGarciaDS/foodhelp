@@ -106,6 +106,19 @@ export function RecipesPage() {
     updateIngredient(index, { foodId: '', group, isFreeConsumption, quantity: null, unit: null });
   }
 
+  async function uploadImage(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    setEditorError(null);
+    try {
+      const { imageUrl } = await api.uploadRecipeImage(file);
+      setEditor((current) => current && ({ ...current, imageUrl, verify: false }));
+    } catch (caught) {
+      setEditorError(caught instanceof Error ? caught.message : 'No se pudo subir la imagen.');
+    }
+  }
+
   async function saveEditor(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editor) return;
@@ -203,6 +216,8 @@ export function RecipesPage() {
                 <Field label="Tiempo de comida" required><Select value={editor.mealTime} onChange={(event) => setEditor({ ...editor, mealTime: event.currentTarget.value as RecipeEdit['mealTime'], verify: false })}>{mealTimes.map((mealTime) => <option key={mealTime} value={mealTime}>{mealTimeLabel(mealTime)}</option>)}</Select></Field>
                 <Field label="Propuesta original" required><Textarea required resize="vertical" value={editor.sourceText} onChange={(_event, value) => setEditor({ ...editor, sourceText: value.value, verify: false })} /></Field>
                 <Field label="URL de imagen"><Input inputMode="url" value={editor.imageUrl ?? ''} onChange={(_event, value) => setEditor({ ...editor, imageUrl: value.value || null, verify: false })} placeholder="/images/recipes/... o https://..." /></Field>
+                <Field label="Subir imagen" hint="JPG, PNG o WebP de hasta 5 MB. Se guarda en el repositorio con su miniatura."><input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadImage} /></Field>
+                {editor.imageUrl && <img className="recipe-thumbnail" src={thumbnailUrl(editor.imageUrl)} alt="Vista previa de la imagen" width={76} height={64} />}
                 <Field label="Fuente / autor de imagen"><Input value={editor.imageAttribution ?? ''} onChange={(_event, value) => setEditor({ ...editor, imageAttribution: value.value || null, verify: false })} placeholder="Fuente o autor de la imagen" /></Field>
                 <Field label="Licencia / crédito"><Input value={editor.imageLicense ?? ''} onChange={(_event, value) => setEditor({ ...editor, imageLicense: value.value || null, verify: false })} placeholder="Autor · CC BY 4.0" /></Field>
                 <Field label="Pendientes de revisión"><Textarea resize="vertical" placeholder="Una nota pendiente por línea; deja vacío para confirmar que se resolvieron." value={editor.reviewNotes.join('\n')} onChange={(_event, value) => setEditor({ ...editor, reviewNotes: value.value.split('\n').map((note) => note.trim()).filter(Boolean), verify: false })} /></Field>
