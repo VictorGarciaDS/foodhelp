@@ -735,12 +735,13 @@ export function createApiRouter(): Router {
     type MenuDetails = { prescription: PrescriptionRow[] | null; adaptations: { personName: string; changes: { group: string; equivalents: string }[] }[] };
     const menuDetails = new Map<string, MenuDetails>();
     if ('meals' in input) {
-      for (const [mealIndex, meal] of input.meals.entries()) {
+      for (const meal of input.meals) {
         meal.recipeIds.forEach((baseId, dayIndex) => {
           if (menuDetails.has(baseId)) return;
           const prescription = prescriptionFor(recipes.get(baseId)!);
           const adaptations = prescription ? participants.flatMap((participant) => {
-            const copy = recipes.get(participant.meals[mealIndex].recipeIds[dayIndex]);
+            const participantMeal = participant.meals.find((entry) => entry.mealTime === meal.mealTime);
+            const copy = participantMeal ? recipes.get(participantMeal.recipeIds[dayIndex]) : undefined;
             const copyPrescription = copy ? prescriptionFor(copy) : null;
             const changes = copyPrescription ? prescriptionDifference(prescription, copyPrescription) : [];
             return changes.length ? [{ personName: profileNames.get(participant.personId)!, changes }] : [];
