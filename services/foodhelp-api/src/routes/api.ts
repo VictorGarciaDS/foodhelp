@@ -6,7 +6,7 @@ import {
   weekPathSchema, withZeroColacion,
 } from '@foodhelp/contracts';
 import type { RecipeEdit } from '@foodhelp/contracts';
-import { planInheritance, prescriptionDifference, prescriptionFromIngredients, type PrescriptionRow } from '../domain/recipes/inheritance';
+import { eatsMealTime, planInheritance, prescriptionDifference, prescriptionFromIngredients, type PrescriptionRow } from '../domain/recipes/inheritance';
 import { mergeRecipeIngredients } from '../domain/recipes/ingredients';
 import { getPool } from '../db/pool';
 import { calculateEquivalent, divideRoundUp, equivalentFraction, multiplyAmount, multiplyAmounts, rationallyEqual, sumAmounts } from '../domain/equivalents/exact';
@@ -124,7 +124,7 @@ async function synchronizeRecipes(personId: string, pool: RecipeDatabase = getPo
      WHERE r.person_id IS NULL
      ORDER BY r.meal_time, r.name`,
   );
-  const summary = { identical: 0, proportional: 0, different: 0, verified: 0, drafts: 0 };
+  const summary = { identical: 0, proportional: 0, different: 0, verified: 0, drafts: 0, omitted: 0 };
   const foodIds = [...new Set(recipes.rows.flatMap((recipe) => (recipe.ingredients as RecipeEdit['ingredients']).map((ingredient) => ingredient.foodId)))];
   const foodResult = foodIds.length ? await pool.query<RecipeCatalogFood>(
     `SELECT id, food_group AS "group", base_quantity AS "baseQuantity", unit,
@@ -134,8 +134,13 @@ async function synchronizeRecipes(personId: string, pool: RecipeDatabase = getPo
   const baseFoods = new Map(foodResult.rows.map((food) => [food.id, food]));
   const edits: (RecipeEdit & { baseRecipeId: string })[] = [];
   for (const recipe of recipes.rows) {
+    const mealTargetRows = targetRows.get(recipe.mealTime) ?? [];
+    if (mealTargetRows.length && !eatsMealTime(mealTargetRows)) {
+      summary.omitted += 1;
+      continue;
+    }
     const sourceRows = prescriptionFromIngredients(recipe.ingredients as RecipeEdit['ingredients'], baseFoods);
-    const plan = planInheritance(sourceRows, targetRows.get(recipe.mealTime) ?? [], recipe.ingredients as RecipeEdit['ingredients']);
+    const plan = planInheritance(sourceRows, mealTargetRows, recipe.ingredients as RecipeEdit['ingredients']);
     summary[plan.mode] += 1;
     const reviewNotes = [...(recipe.reviewNotes as string[]), ...plan.notes];
     const edit: RecipeEdit = {

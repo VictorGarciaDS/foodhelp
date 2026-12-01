@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planInheritance, prescriptionDifference, prescriptionFromIngredients, type InheritedIngredient } from './inheritance';
+import { eatsMealTime, planInheritance, prescriptionDifference, prescriptionFromIngredients, type InheritedIngredient } from './inheritance';
 
 const exact = (group: string, equivalents: string) => ({ group, equivalents, requirementKind: 'exact' });
 const beans: InheritedIngredient = { foodId: 'beans', quantity: '1/2', unit: 'tazas', group: 'Cereales y leguminosas', isFreeConsumption: false };
@@ -63,5 +63,11 @@ describe('recipe inheritance between profiles', () => {
     const plan = planInheritance([exact('Frutas', '2')], [], [peach]);
     expect(plan.mode).toBe('different');
     expect(plan.ingredients).toEqual([peach]);
+  });
+
+  it('detects meal times where a profile eats nothing', () => {
+    expect(eatsMealTime([exact('Frutas', '0'), exact('Grasas', '0')])).toBe(false);
+    expect(eatsMealTime([exact('Frutas', '0'), exact('Grasas', '1')])).toBe(true);
+    expect(eatsMealTime([{ group: 'Verduras', equivalents: '1', requirementKind: 'free_guidance' }])).toBe(true);
   });
 });

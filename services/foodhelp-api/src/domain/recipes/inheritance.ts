@@ -29,6 +29,10 @@ function exactGroups(rows: PrescriptionRow[]): Map<string, string> {
     .map((row) => [row.group, row.equivalents]));
 }
 
+export function eatsMealTime(rows: PrescriptionRow[]): boolean {
+  return rows.some((row) => row.requirementKind === 'free_guidance' || !rationallyEqual(row.equivalents, '0'));
+}
+
 function freeGroups(rows: PrescriptionRow[]): Set<string> {
   return new Set(rows.filter((row) => row.requirementKind === 'free_guidance').map((row) => row.group));
 }
