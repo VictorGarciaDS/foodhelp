@@ -11,9 +11,9 @@ import { WeekPage } from './pages/WeekPage';
 import { sections } from './sections';
 
 const brandRamp: BrandVariants = {
-  10: '#F2F7FF', 20: '#DCEAFD', 30: '#B9D5FB', 40: '#8DBBF6', 50: '#5C9DF0', 60: '#3D85E5',
-  70: '#1368CE', 80: '#1159B0', 90: '#0F4D98', 100: '#0D427F', 110: '#0B3868', 120: '#092F55',
-  130: '#072642', 140: '#051D31', 150: '#04152A', 160: '#030F1E',
+  10: '#F0F7F4', 20: '#DCEEE7', 30: '#B9DDD0', 40: '#8CC7B3', 50: '#5AAE94', 60: '#3A9379',
+  70: '#1F6F5C', 80: '#1B6353', 90: '#185849', 100: '#144B3E', 110: '#113E34', 120: '#0E3429',
+  130: '#0B2A21', 140: '#082019', 150: '#05170F', 160: '#031009',
 };
 // Letra más grande para personas mayores.
 const theme = {

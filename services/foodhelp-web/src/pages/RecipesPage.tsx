@@ -194,7 +194,23 @@ export function RecipesPage() {
             {mainIngredients.map((ingredient, index) => (
               <div className="discovery-ingredient-row" key={ingredient.key}>
                 <Field label={`Tipo de ingrediente ${index + 1}`} required><Select value={ingredient.group} onChange={(event) => { const group = event.currentTarget.value as FoodGroup | ''; setMainIngredients((current) => current.map((item) => item.key === ingredient.key ? { ...item, group, foodId: '' } : item)); setMatches([]); setHasSearched(false); }}><option value="">Seleccionar tipo</option>{foodGroups.map((group) => <option key={group} value={group}>{group === 'Proteinas' ? 'Proteínas' : group === 'Azucar' ? 'Azúcar' : group === 'Lacteos' ? 'Lácteos' : group}</option>)}</Select></Field>
-                <Field label={`Alimento principal ${index + 1}`} required><Select value={ingredient.foodId} disabled={!ingredient.group} onChange={(event) => { const foodId = event.currentTarget.value; setMainIngredients((current) => current.map((item) => item.key === ingredient.key ? { ...item, foodId } : item)); setMatches([]); setHasSearched(false); }}><option value="">Seleccionar alimento</option>{(foods ?? []).filter((food) => food.group === ingredient.group && food.verifiedAt && !food.portionPending).map((food) => <option key={food.id} value={food.id}>{food.name}</option>)}</Select></Field>
+                <div className="food-card-field">
+                  <span className="food-card-label" id={`main-food-label-${ingredient.key}`}>Alimento principal {index + 1}</span>
+                  {!ingredient.group && <p className="field-note">Primero elige el tipo de ingrediente.</p>}
+                  {ingredient.group && <div className="food-card-grid" role="radiogroup" aria-labelledby={`main-food-label-${ingredient.key}`}>
+                    {(foods ?? []).filter((food) => food.group === ingredient.group && food.verifiedAt && !food.portionPending).map((food) => {
+                      const selected = ingredient.foodId === food.id;
+                      return (
+                        <button type="button" role="radio" aria-checked={selected} key={food.id} className={`food-card ${selected ? 'food-card-selected' : ''}`} onClick={() => { setMainIngredients((current) => current.map((item) => item.key === ingredient.key ? { ...item, foodId: food.id } : item)); setMatches([]); setHasSearched(false); }}>
+                          {food.imageUrl
+                            ? <img src={thumbnailUrl(food.imageUrl)} alt="" width={64} height={64} loading="lazy" decoding="async" />
+                            : <span className="food-card-placeholder" aria-hidden="true">{food.name.charAt(0)}</span>}
+                          <span className="food-card-name">{food.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>}
+                </div>
                 <Button type="button" icon={<DeleteRegular />} aria-label={`Quitar ingrediente principal ${index + 1}`} title="Quitar ingrediente" onClick={() => { setMainIngredients((current) => current.filter((item) => item.key !== ingredient.key)); setMatches([]); setHasSearched(false); }} />
               </div>
             ))}
