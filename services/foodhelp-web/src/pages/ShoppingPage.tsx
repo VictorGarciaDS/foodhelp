@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import type { GeneratedShoppingList, RecipeSummary, ShoppingPlan } from '../api/types';
 import { PageFrame, SectionHeading } from '../components/PageFrame';
+import { ChoiceCard } from '../components/ChoiceCard';
 import { useResource } from '../hooks/useResource';
 import { loadShoppingSelection, saveShoppingSelection, formatSavedAt, type SavedShoppingSelection } from '../utils/shopping-selection';
 import { amountForDisplay } from '../utils/amounts';
@@ -119,7 +120,13 @@ export function ShoppingPage() {
               const previousId = dayIndex && !canRepeatShoppingMeal(mealTime) ? menuDays[dayIndex - 1].meals[mealTime] : '';
               const options = availableRecipes.filter((recipe) => recipe.mealTime === mealTime && recipe.id !== previousId);
               return <section className="shopping-meal" key={`${day.key}-${mealTime}`}>
-                <Field label={mealTimeLabel(mealTime)} required={!optional}><Select value={day.meals[mealTime]} onChange={(event) => updateMeal(day.key, mealTime, event.currentTarget.value)} required={!optional}><option value="" disabled={!optional}>{optional ? 'Sin colación' : 'Seleccionar platillo'}</option>{options.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}</Select></Field>
+                <div className="choice-field">
+                  <span className="choice-label" id={`${day.key}-${mealTime}-label`}>{mealTimeLabel(mealTime)}{optional ? ' (opcional)' : ''}</span>
+                  <div className="choice-grid" role="radiogroup" aria-labelledby={`${day.key}-${mealTime}-label`}>
+                    {optional && <ChoiceCard label="Sin colación" placeholder="—" selected={!day.meals[mealTime]} onSelect={() => updateMeal(day.key, mealTime, '')} />}
+                    {options.map((recipe) => <ChoiceCard key={recipe.id} label={recipe.name} imageUrl={recipe.imageUrl} selected={day.meals[mealTime] === recipe.id} onSelect={() => updateMeal(day.key, mealTime, recipe.id)} />)}
+                  </div>
+                </div>
                 {!options.length && <p className="shopping-no-recipes">{previousId ? 'No hay otra receta base verificada disponible para evitar repetir.' : <>Sin recetas base verificadas. <Link to="/recipes">Agrega una receta</Link>.</>}</p>}
               </section>;
             })}</div>
