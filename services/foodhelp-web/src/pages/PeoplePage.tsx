@@ -87,7 +87,7 @@ export function PeoplePage() {
   }
 
   return (
-    <PageFrame title="Personas y prescripciones" subtitle="Indicaciones mensuales por persona" state={pageState} hasData={true} error={error} onRetry={reload} emptyTitle="No hay personas" emptyText="Agrega una persona para registrar su prescripción.">
+    <PageFrame accent="personas" title="Personas y prescripciones" subtitle="Indicaciones mensuales por persona" state={pageState} hasData={true} error={error} onRetry={reload} emptyTitle="No hay personas" emptyText="Agrega una persona para registrar su prescripción.">
       <section className="content-section person-selector">
         <Field label="Persona seleccionada"><Select disabled={saving || people.length === 0} value={personId} onChange={(event) => { setSelectedPersonId(event.currentTarget.value); setEditor(null); clearMessages(); }}>{people.length === 0 && <option value="">Sin personas registradas</option>}{people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</Select></Field>
         <form className="form-panel" onSubmit={addPerson}><SectionHeading>Agregar persona</SectionHeading><Field label="Nombre" required><Input name="name" required maxLength={120} disabled={saving} /></Field><Button type="submit" icon={<AddRegular />} disabled={saving}>Agregar</Button></form>

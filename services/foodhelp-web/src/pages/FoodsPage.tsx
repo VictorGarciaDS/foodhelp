@@ -108,7 +108,7 @@ export function FoodsPage() {
   }
 
   return (
-    <PageFrame title="Alimentos" subtitle="Catálogo manual · porciones base según fuente verificada" state={pageState} hasData={true} error={error} onRetry={() => setRetryKey((value) => value + 1)} emptyTitle="No hay alimentos cargados" emptyText="Agrega solo alimentos, cantidades base y unidades confirmados manualmente. No se incluyen datos de ejemplo.">
+    <PageFrame accent="alimentos" title="Alimentos" subtitle="Catálogo manual · porciones base según fuente verificada" state={pageState} hasData={true} error={error} onRetry={() => setRetryKey((value) => value + 1)} emptyTitle="No hay alimentos cargados" emptyText="Agrega solo alimentos, cantidades base y unidades confirmados manualmente. No se incluyen datos de ejemplo.">
       <section className="content-section">
         <SectionHeading detail="Sin conversiones implícitas">Catálogo por grupo</SectionHeading>
         <Card appearance="outline" className="table-frame">

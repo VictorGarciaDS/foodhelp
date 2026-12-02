@@ -19,6 +19,7 @@ export function WeekPage() {
   return (
     <>
     <PageFrame
+      accent="semana"
       title="Semana"
       subtitle="Siete días · 2–3 menús repetibles por día"
       state={pageState}

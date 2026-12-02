@@ -34,12 +34,8 @@ h1, h2, p { margin-top: 0; }
 .brand-lockup:hover { text-decoration: none; }
 .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; color: white; background: var(--primary); }
 .brand-mark svg { width: 18px; height: 18px; }
-.topbar-tools { display: flex; align-items: center; gap: 14px; }
-.privacy-label { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
 .status-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #c07b16; }
 .status-dot-light { background: #d7f1e9; }
-.main-nav { padding: 0 24px; overflow-x: auto; border-bottom: 1px solid var(--border); background: rgba(255,255,255,.86); }
-.main-nav [role="tablist"] { min-width: max-content; }
 .route-view { flex: 1; width: 100%; }
 .page-frame { width: min(1180px, 100%); margin: 0 auto; padding: 28px 32px 52px; display: flex; flex-direction: column; gap: 22px; }
 .page-heading { display: flex; justify-content: space-between; align-items: end; gap: 20px; padding-bottom: 2px; }
@@ -178,7 +174,6 @@ h1, h2, p { margin-top: 0; }
 
 @media (max-width: 760px) {
   .topbar { min-height: 56px; padding-inline: 16px; }
-  .main-nav { padding-inline: 8px; }
   .page-frame { padding: 22px 16px 42px; gap: 18px; }
   .page-heading { align-items: flex-start; flex-direction: column; gap: 6px; }
   .page-heading h1 { font-size: 23px; }
@@ -211,7 +206,6 @@ h1, h2, p { margin-top: 0; }
 }
 
 @media (max-width: 420px) {
-  .privacy-label { display: none; }
   .form-pair { grid-template-columns: 1fr; }
   .state-switcher { left: 8px; right: 8px; justify-content: space-between; }
   .state-switcher > span { display: none; }
@@ -224,6 +218,90 @@ h1, h2, p { margin-top: 0; }
   .page-frame { width: 100%; padding: 0; }
   .week-hero { color: #202b28; border: 1px solid #aaa; background: white; }
   .week-hero p, .hero-eyebrow, .hero-date, .hero-date strong { color: #202b28; }
+}
+
+/* Rediseño para personas mayores en móvil: colores por sección, letra grande y controles táctiles. */
+:root { --primary: #1368ce; --text: #14202e; --muted: #3f4d5c; --border: #cfd9e6; --radius: 16px; background: #f4f7fb; }
+body { background-color: #f4f7fb; background-image: none; }
+.app-provider { font-size: 18px; }
+.app-shell { padding-bottom: 96px; }
+.accent-semana { --accent-color: #e21b3c; --accent-ink: #ffffff; }
+.accent-recetas { --accent-color: #1368ce; --accent-ink: #ffffff; }
+.accent-alimentos { --accent-color: #ffa602; --accent-ink: #14202e; }
+.accent-personas { --accent-color: #26890c; --accent-ink: #ffffff; }
+.accent-compras { --accent-color: #864cbf; --accent-ink: #ffffff; }
+
+.topbar { min-height: 64px; padding: 0 20px; border-bottom: 0; background: #ffffff; box-shadow: 0 2px 8px rgba(20,32,46,.08); }
+.brand-lockup { font-size: 22px; font-weight: 800; color: #14202e; }
+.brand-mark { width: 42px; height: 42px; border-radius: 12px; background: #1368ce; }
+.brand-mark svg { width: 24px; height: 24px; }
+
+.bottom-nav { position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: #ffffff; box-shadow: 0 -4px 16px rgba(20,32,46,.14); }
+.bottom-nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 64px; border-radius: 14px; color: #14202e; text-decoration: none; font-size: 14px; font-weight: 700; }
+.bottom-nav-item svg { width: 26px; height: 26px; color: var(--accent-color); }
+.bottom-nav-item.is-active { color: var(--accent-ink); background: var(--accent-color); }
+.bottom-nav-item.is-active svg { color: var(--accent-ink); }
+
+.home-page { width: min(1100px, 100%); margin: 0 auto; padding: 22px 18px 40px; display: flex; flex-direction: column; gap: 20px; }
+.home-hero h1 { margin: 6px 0; font-size: 34px; line-height: 1.15; font-weight: 800; }
+.home-hero p { margin: 0; font-size: 20px; color: var(--muted); }
+.home-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.home-tile { position: relative; overflow: hidden; min-height: 180px; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px; border-radius: 20px; background: var(--accent-color); color: var(--accent-ink); text-decoration: none; box-shadow: 0 6px 0 rgba(20,32,46,.18); transition: transform .12s, box-shadow .12s; }
+.home-tile:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(20,32,46,.18); }
+.home-tile-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .85; }
+.home-tile-icon { position: absolute; top: 14px; left: 14px; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 18px; background: rgba(255,255,255,.22); }
+.home-tile-icon svg { width: 38px; height: 38px; }
+.home-tile-shape { position: absolute; top: 14px; right: 16px; font-size: 28px; }
+.home-tile-label { position: relative; align-self: flex-start; padding: 6px 12px; border-radius: 12px; background: rgba(20,32,46,.82); color: #ffffff; font-size: 26px; font-weight: 800; }
+
+.page-frame { width: min(1180px, 100%); padding: 0 18px 40px; gap: 22px; }
+.page-banner { position: relative; display: flex; flex-direction: column; gap: 12px; margin: 0 -18px; padding: 16px 20px 24px; border-radius: 0 0 28px 28px; background: var(--accent-color); color: var(--accent-ink); }
+.back-home { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 52px; padding: 0 18px 0 8px; border-radius: 26px; background: #ffffff; color: #14202e; font-size: 18px; font-weight: 700; text-decoration: none; }
+.back-home svg { width: 24px; height: 24px; }
+.banner-shape { position: absolute; top: 16px; right: 22px; font-size: 44px; opacity: .3; }
+.page-heading { flex-direction: column; align-items: flex-start; gap: 4px; }
+.page-heading h1 { margin: 0; font-size: 36px; line-height: 1.1; font-weight: 800; color: inherit; }
+.page-heading > p { margin: 0; text-align: left; font-size: 18px; color: inherit; opacity: .94; }
+.page-heading .eyebrow { color: inherit; opacity: .9; font-size: 15px; }
+.section-heading h2 { font-size: 22px; }
+.section-heading > span, .muted, .field-note, .table-empty-note, .person-row p, .recipe-summary p, .recipe-editor p, .prescription-note, .prescription-heading p, .quiet-panel p, .calculation-panel p, .shopping-no-recipes, .shopping-blocked p, .review-check, .recipe-image figcaption, .empty-inline span, .form-error, .form-success { font-size: 17px; }
+.status-pill { font-size: 15px; padding: 6px 10px; }
+.app-footer { font-size: 15px; }
+.week-hero { background: var(--accent-color); color: var(--accent-ink); }
+.week-hero p, .hero-eyebrow, .hero-date, .hero-date strong { color: inherit; }
+.week-hero h2 { font-size: 28px; }
+.week-hero p { font-size: 18px; }
+.state-switcher { bottom: 92px; }
+
+.page-frame .fui-Button { min-height: 52px; padding-inline: 20px; font-size: 18px; border-radius: 14px; }
+.page-frame .fui-Input, .page-frame .fui-Select { min-height: 52px; }
+.page-frame .fui-Input input, .page-frame .fui-Select select { min-height: 50px; font-size: 18px; }
+.page-frame .fui-Checkbox { min-height: 40px; }
+.table-frame table { min-width: 620px; }
+.table-frame td, .table-frame th { font-size: 17px; }
+.recipe-row, .person-row, .form-panel, .shopping-participant, .shopping-meal, .empty-state, .quiet-panel, .calculation-panel, .table-frame, .state-panel { border-radius: 16px; }
+.recipe-row { padding: 16px; background: #ffffff; box-shadow: 0 2px 0 rgba(20,32,46,.08); }
+.recipe-thumbnail { width: 112px; height: 90px; border-radius: 12px; }
+.food-thumbnail { width: 56px; height: 56px; border-radius: 12px; }
+.food-name-cell { font-size: 18px; }
+
+@media (max-width: 640px) {
+  .home-hero h1 { font-size: 30px; }
+  .home-tile { min-height: 150px; }
+  .home-tile-label { font-size: 22px; }
+  .home-tile-icon { width: 56px; height: 56px; }
+  .page-heading h1 { font-size: 31px; }
+  .week-hero h2 { font-size: 24px; }
+  .bottom-nav-item { font-size: 13px; }
+  .bottom-nav-item svg { width: 24px; height: 24px; }
+  .page-frame .form-pair, .page-frame .recipe-discovery-form, .page-frame .recipe-discovery-form > .main-food-picker, .page-frame .discovery-ingredient-row, .page-frame .recipe-ingredient-row, .page-frame .free-purchase-fields, .page-frame .shopping-meal-grid, .page-frame .shopping-planner-heading, .page-frame .prescription-item-editor, .page-frame .person-selector, .page-frame .form-grid, .page-frame .two-column { grid-template-columns: minmax(0, 1fr) !important; }
+  .page-frame .hero-actions > *, .page-frame .action-row > * { flex: 1 1 100%; }
+  .recipe-thumbnail { width: 92px; height: 76px; }
+}
+
+@media print {
+  .bottom-nav, .back-home, .state-switcher { display: none !important; }
+  .page-banner { margin: 0; color: #14202e; background: #ffffff; }
 }
 
 @media (prefers-reduced-motion: reduce) {

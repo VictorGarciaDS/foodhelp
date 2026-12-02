@@ -2,10 +2,13 @@ import type { ReactNode } from 'react';
 import {
   Body1, Button, Card, MessageBar, MessageBarBody, MessageBarTitle, Skeleton, SkeletonItem, Subtitle1,
 } from '@fluentui/react-components';
-import { ArrowClockwiseRegular, BoxRegular } from '@fluentui/react-icons';
+import { ArrowClockwiseRegular, BoxRegular, ChevronLeftRegular } from '@fluentui/react-icons';
+import { Link } from 'react-router-dom';
 import type { PageState } from '../api/types';
+import { sections, type SectionAccent } from '../sections';
 
 type PageFrameProps = {
+  accent: SectionAccent;
   title: string;
   subtitle: string;
   state: PageState;
@@ -18,12 +21,18 @@ type PageFrameProps = {
   emptyAction?: ReactNode;
 };
 
-export function PageFrame({ title, subtitle, state, hasData, error, onRetry, emptyTitle, emptyText, emptyAction, children }: PageFrameProps) {
+export function PageFrame({ accent, title, subtitle, state, hasData, error, onRetry, emptyTitle, emptyText, emptyAction, children }: PageFrameProps) {
+  const section = sections.find((item) => item.accent === accent);
   return (
-    <main className="page-frame">
-      <header className="page-heading">
-        <div><span className="eyebrow">FOODHELP / ESPACIO FAMILIAR</span><h1>{title}</h1></div>
-        <p>{subtitle}</p>
+    <main className={`page-frame accent-${accent}`}>
+      <header className="page-banner">
+        <Link to="/" className="back-home"><ChevronLeftRegular aria-hidden="true" />Inicio</Link>
+        <span className="banner-shape" aria-hidden="true">{section?.shape}</span>
+        <div className="page-heading">
+          <span className="eyebrow">{section?.label}</span>
+          <h1>{title}</h1>
+          <p>{subtitle}</p>
+        </div>
       </header>
       {state === 'loading' && <Card className="state-panel"><Skeleton><SkeletonItem size={24} /><SkeletonItem size={16} /><SkeletonItem size={16} /></Skeleton></Card>}
       {state === 'error' && (

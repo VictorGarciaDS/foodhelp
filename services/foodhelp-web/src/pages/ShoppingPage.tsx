@@ -102,7 +102,7 @@ export function ShoppingPage() {
   const pageState = loadError ? 'error' : peopleBusy || recipesBusy ? 'loading' : 'data';
 
   return (
-      <PageFrame title="Compras" subtitle="Una receta por comida y día, con cantidades para la mesa" state={pageState} hasData={true} error={loadError} onRetry={() => window.location.reload()} emptyTitle="No hay personas" emptyText="Registra una persona antes de crear una lista de compras.">
+      <PageFrame accent="compras" title="Compras" subtitle="Una receta por comida y día, con cantidades para la mesa" state={pageState} hasData={true} error={loadError} onRetry={() => window.location.reload()} emptyTitle="No hay personas" emptyText="Registra una persona antes de crear una lista de compras.">
       <form className="shopping-planner" onSubmit={generateShopping}>
         <section className="content-section">
           <div className="shopping-planner-heading">

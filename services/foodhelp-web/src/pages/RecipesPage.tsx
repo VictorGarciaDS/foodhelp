@@ -162,6 +162,7 @@ export function RecipesPage() {
 
   return (
     <PageFrame
+      accent="recetas"
       title="Recetas"
       subtitle="Recetas guardadas primero · detalle bajo demanda"
       state={pageState}
